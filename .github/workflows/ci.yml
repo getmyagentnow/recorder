@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core-and-hooks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      pg13:
+        image: postgres:13-alpine
+        env:
+          POSTGRES_PASSWORD: gmantest
+          POSTGRES_DB: gman_test
+        ports: ["55413:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      pg17:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: gmantest
+          POSTGRES_DB: gman_test
+        ports: ["55417:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      GMAN_TEST_PG_URLS: postgres://postgres:gmantest@127.0.0.1:55413/gman_test,postgres://postgres:gmantest@127.0.0.1:55417/gman_test
+      GMAN_TEST_PG_URL: postgres://postgres:gmantest@127.0.0.1:55417/gman_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: activity-core
+        run: cd packages/gman-activity-core && npm ci && npm run build && npm test
+      - name: hooks (with Postgres 13 and 17)
+        run: cd packages/gman-hooks && npm ci && npm run build && npm test
+
+  recorder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    services:
+      pg17:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: gmantest
+          POSTGRES_DB: gman_test
+        ports: ["55417:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      GMAN_TEST_PG_URL: postgres://postgres:gmantest@127.0.0.1:55417/gman_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: build activity-core and install hooks (bundled into the recorder)
+        run: |
+          cd packages/gman-activity-core && npm ci && npm run build
+          cd ../gman-hooks && npm ci
+      - name: recorder build and tests (Node ${{ matrix.node }})
+        run: cd packages/gman-recorder && node --version && npm ci && npm run build && npm test
+      - name: package contents
+        run: cd packages/gman-recorder && npm run check:pack

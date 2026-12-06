@@ -1,0 +1,11 @@
+{
+ "session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+ "transcript_path": "/home/user/.claude/projects/-PROBE-project/521ea96f-f8f1-4ed0-9967-bb781846871a.jsonl",
+ "cwd": "/PROBE/project",
+ "permission_mode": "default",
+ "hook_event_name": "Stop",
+ "stop_hook_active": false,
+ "last_assistant_message": "**Summary**\n\nAll telemetry probe steps completed as expected: parallel file reads, bash commands (echo and date), Explore agent counting, and file editing all succeeded. Step 3 (reading the nonexisten...[truncated-for-fixture]",
+ "background_tasks": [],
+ "session_crons": []
+}

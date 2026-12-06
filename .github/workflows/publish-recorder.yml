@@ -1,0 +1,140 @@
+name: Publish recorder
+
+# Publishes @gman-ai/recorder to npm. Manual only; see packages/gman-recorder/RELEASING.md.
+#
+# Without "publish" ticked this is a dry run from any ref: every check, the tests and `npm publish --dry-run`.
+# A real release must be started from the tag recorder-v<version> on a commit that is on main, and waits for
+# approval on the npm-publish environment. The publish job publishes the exact tarball the verify job checked.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (must equal packages/gman-recorder/package.json)"
+        required: true
+        type: string
+      publish:
+        description: "Publish to npm (leave unticked for a dry run)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-recorder
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: gmantest
+          POSTGRES_DB: gman_test
+        ports: ["55417:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      VERSION: ${{ inputs.version }}
+      PUBLISH: ${{ inputs.publish }}
+      GMAN_TEST_PG_URLS: postgres://postgres:gmantest@127.0.0.1:55417/gman_test
+      GMAN_TEST_PG_URL: postgres://postgres:gmantest@127.0.0.1:55417/gman_test
+    outputs:
+      file: ${{ steps.pack.outputs.file }}
+      integrity: ${{ steps.pack.outputs.integrity }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Release check
+        working-directory: packages/gman-recorder
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            node scripts/check-release.mjs --version "$VERSION" --publish --ref "$GITHUB_REF"
+          else
+            node scripts/check-release.mjs --version "$VERSION"
+          fi
+
+      - name: activity-core — install, build, test
+        run: cd packages/gman-activity-core && npm ci && npm run build && npm test
+
+      - name: hooks — install, build, test (with Postgres)
+        run: cd packages/gman-hooks && npm ci && npm run build && npm test
+
+      - name: recorder — install, build, test
+        run: cd packages/gman-recorder && npm ci && npm run build && npm test
+
+      - name: Pack and check the tarball
+        id: pack
+        working-directory: packages/gman-recorder
+        run: |
+          node scripts/check-pack.mjs --keep "$RUNNER_TEMP/release"
+          echo "file=$(node -p "require('$RUNNER_TEMP/release/tarball.json').file")" >> "$GITHUB_OUTPUT"
+          echo "integrity=$(node -p "require('$RUNNER_TEMP/release/tarball.json').integrity")" >> "$GITHUB_OUTPUT"
+
+      - name: npm publish --dry-run
+        run: npm publish --dry-run --access public "$RUNNER_TEMP/release/${{ steps.pack.outputs.file }}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recorder-tarball
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: verify
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC)
+    env:
+      VERSION: ${{ inputs.version }}
+      FILE: ${{ needs.verify.outputs.file }}
+      INTEGRITY: ${{ needs.verify.outputs.integrity }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: recorder-tarball
+          path: release
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: npm 11.21.3 (trusted publishing needs 11.5.1 or later)
+        run: npm install -g npm@11.21.3 && npm --version
+
+      - name: Same bytes the verify job checked
+        run: |
+          got="sha512-$(openssl dgst -sha512 -binary "release/$FILE" | base64 -w0)"
+          if [ "$got" != "$INTEGRITY" ]; then echo "tarball changed between jobs: $got vs $INTEGRITY"; exit 1; fi
+          echo "integrity $got"
+
+      # Uses trusted publishing when it's configured on npm; NPM_BOOTSTRAP_TOKEN exists only for the very first
+      # publish (see RELEASING.md) and should be deleted afterwards.
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
+        run: npm publish --provenance --access public "release/$FILE"
+
+      - name: npm serves the same bytes
+        run: |
+          for i in $(seq 1 12); do
+            got="$(npm view "@gman-ai/recorder@$VERSION" dist.integrity 2>/dev/null || true)"
+            if [ "$got" = "$INTEGRITY" ]; then echo "npm has @gman-ai/recorder@$VERSION, $got"; exit 0; fi
+            sleep 10
+          done
+          echo "npm doesn't show @gman-ai/recorder@$VERSION with integrity $INTEGRITY (last saw: ${got:-nothing})"
+          exit 1

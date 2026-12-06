@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to `@gman-ai/recorder`. Versions follow [semver](https://semver.org). While the version is 0.x,
+a minor release (0.1 → 0.2) may include breaking changes; a patch release (0.1.0 → 0.1.1) never does.
+
+What counts as breaking: removing or renaming a command or flag, changing the format of `~/.gman/sinks.json`, the
+`gman.activity.v1` record, or the Postgres schema in a way that existing data, queries or configs stop working.
+Postgres migrations are append-only, so new versions add to the schema and never rewrite it.
+
+## [0.1.0] - Unreleased
+
+First release.
+
+- `gman init`: one command sets up hooks for a project (in its `.claude/settings.local.json`) and Claude Code's
+  telemetry, checks it, and starts recording. `gman doctor` checks everything with a fix for each problem;
+  `gman uninstall` restores the files it changed and deletes the raw payloads.
+- The recorder starts itself from the hooks when needed and stops after an idle hour. Time it was down is reported.
+- `gman open`: a local, self-contained viewer for a recorded session.
+- Optional GMAN cloud delivery (`gman init --cloud`).
+- Optional delivery to your own Postgres, alongside the others (`gman sinks`), with numbered migrations and SQL views.

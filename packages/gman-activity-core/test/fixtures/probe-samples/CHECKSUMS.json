@@ -1,0 +1,14 @@
+{
+ "hooks/PostToolUse.json": "3a61b1ebc9d21e92c6b2886d2149b6a42934e0dbb559dcf8551c028b5346855e",
+ "hooks/PostToolUseFailure.json": "5566dc93204b2f7aa919a7c26a7dc9e8a1e4419eaa2502f08bf5b9872d0abfeb",
+ "hooks/PreToolUse.json": "269070b681fc194be52e51af6dd97546f6cb2601f00bca7fa6734ee2ce43a24e",
+ "hooks/SessionEnd.json": "a4b763897b045db573797f2cde8a2b4c63d6065d02f8b6a35f883b207f90929c",
+ "hooks/SessionStart.json": "7af082e1cff2362a1bd4fa7bc3fe1f6a4f09dbca1bc45134fde82ab81e9de271",
+ "hooks/Stop.json": "49ce0927a314948660c1513868118add3419b3fe6f44c7b52fbb5f90321d06f6",
+ "hooks/SubagentStart.json": "7e224080ed4398d0b6d1b8bbc53efdfc2a033da59baac2feacb7ccdb62cb51c5",
+ "hooks/SubagentStop.json": "f1a927de86fc6483ad1c3917d09b78ec6b04ea8918f17db7cf86e57ea0be74c0",
+ "hooks/UserPromptSubmit.json": "dacf7e5ea2a8b2d9fe3323e6c24a7b69883e3fcde95db70544dd6515c02cae5d",
+ "otel/sample-logs.json": "5fc55361048cb98f2719217540dd9439998951582e33913bef90ae7ad5f7c337",
+ "otel/sample-metrics.json": "69db948b148e9ef0092556a56fd7aac8abfe2ec63a4c8c171779ba12257e4321",
+ "otel/sample-traces.json": "c87e69f3f968ebb87aa533afc051dcca40b833083cead9699da55edad2853e29"
+}

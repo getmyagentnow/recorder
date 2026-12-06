@@ -1,0 +1,58 @@
+{
+  "name": "@gman-ai/recorder",
+  "version": "0.1.0",
+  "description": "Records what Claude Code does in your projects: tool calls, model calls, subagents and gaps, as checkable evidence. One command to set up.",
+  "license": "MIT",
+  "homepage": "https://getmyagentnow.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getmyagentnow/recorder.git",
+    "directory": "packages/gman-recorder"
+  },
+  "bugs": {
+    "url": "https://github.com/getmyagentnow/recorder/issues",
+    "email": "founder@getmyagentnow.com"
+  },
+  "keywords": [
+    "claude-code",
+    "agents",
+    "observability",
+    "evidence",
+    "hooks",
+    "opentelemetry"
+  ],
+  "engines": {
+    "node": "^22 || ^24 || ^26"
+  },
+  "bin": {
+    "gman": "./dist/gman.js"
+  },
+  "files": [
+    "dist",
+    "docs/postgres.md",
+    "THIRD-PARTY-NOTICES.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs",
+    "test": "tsx scripts/run-tests.ts",
+    "test:e2e-health": "tsx tests/run-e2e-health.ts",
+    "test:e2e-fanout": "tsx tests/run-e2e-fanout.ts",
+    "check:pack": "node scripts/check-pack.mjs",
+    "bench:hooks": "node tests/bench/hook-latency.mjs",
+    "check:release": "node scripts/check-release.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jsonc-parser": "3.3.1",
+    "postgres": "3.4.10",
+    "tsx": "^4.23.12",
+    "zod": "^3.23.8"
+  }
+}

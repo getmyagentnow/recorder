@@ -1,0 +1,424 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`determinism & golden > identical inputs ⇒ byte-identical output; snapshot pins derivation_version semantics 1`] = `
+{
+  "aggregation": {
+    "extraction_complete": true,
+    "foreign_contract_rows": 0,
+    "row_limit_hit": false,
+    "scope": "retained_window",
+  },
+  "derivation_version": "1.0.0",
+  "derived": {
+    "actions": {
+      "by_family": {
+        "entries": [
+          {
+            "calls": 2,
+            "family": "Read",
+          },
+        ],
+        "total_families": 1,
+        "truncated": false,
+      },
+      "consequence": "not_derivable",
+      "mcp_named_tool_calls": {
+        "count": 0,
+        "exemplar_event_ids": [],
+        "links_complete": true,
+      },
+      "targets_sample": [
+        "index.ts",
+      ],
+      "tool_calls": {
+        "count": 2,
+        "exemplar_event_ids": [
+          "000000000000000000000000000001f5",
+          "000000000000000000000000000001f6",
+        ],
+        "links_complete": true,
+      },
+      "write_tool_calls_with_success_status": {
+        "count": 0,
+        "exemplar_event_ids": [],
+        "links_complete": true,
+      },
+    },
+    "attention": [
+      {
+        "class": "deterministic",
+        "code": "execution_failure",
+        "evidence": {
+          "count": 1,
+          "exemplar_event_ids": [
+            "000000000000000000000000000001f6",
+          ],
+          "links_complete": true,
+        },
+        "severity": "high",
+      },
+    ],
+    "critical_moments": {
+      "items": [
+        {
+          "effective_time": "2026-08-20T00:00:00Z",
+          "event_id": "000000000000000000000000000001f6",
+          "is_anchored": true,
+          "kind": "failure",
+        },
+      ],
+      "total_matching": 1,
+      "truncated": false,
+    },
+    "decisions": {
+      "accepted": {
+        "count": 1,
+        "exemplar_event_ids": [
+          "000000000000000000000000000001f5",
+        ],
+        "links_complete": true,
+      },
+      "causal_note": "co_occurrence_only",
+      "denied": {
+        "count": 0,
+        "exemplar_event_ids": [],
+        "links_complete": true,
+      },
+    },
+    "delegation": {
+      "subagents": [],
+      "total_subagents": 0,
+      "truncated": false,
+      "unattributed_lifecycle": {
+        "count": 0,
+        "exemplar_event_ids": [],
+        "links_complete": true,
+      },
+    },
+    "descriptors": {
+      "classification": "inferred_low_confidence",
+      "phases": [
+        {
+          "activity_span": {
+            "count": 2,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f5",
+              "000000000000000000000000000001f6",
+            ],
+            "links_complete": true,
+          },
+          "families": [
+            "Read",
+          ],
+          "index": 0,
+        },
+      ],
+      "total_phases": 1,
+      "truncated": false,
+    },
+    "evidence": {
+      "arrival_finality": {
+        "assessable": true,
+        "local_only": {
+          "assessable": false,
+          "reason": "not_assessable_from_cloud_evidence",
+        },
+        "orphan_states": {
+          "hook_only": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "no_decision": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "no_orphan_flag": {
+            "count": 3,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f5",
+              "000000000000000000000000000001f6",
+              "000000000000000000000000000001f7",
+            ],
+            "links_complete": true,
+          },
+          "no_post_event": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "otel_only": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+        },
+      },
+      "correlation_quality": {
+        "assessable": false,
+        "reason": "not_assessable_from_cloud_evidence",
+      },
+      "decision": {
+        "assessable": true,
+        "states": {
+          "accepted": {
+            "count": 1,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f5",
+            ],
+            "links_complete": true,
+          },
+          "denied": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "not_applicable": {
+            "count": 1,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f7",
+            ],
+            "links_complete": true,
+          },
+          "unavailable": {
+            "count": 1,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f6",
+            ],
+            "links_complete": true,
+          },
+        },
+      },
+      "evidence_conflict": {
+        "assessable": true,
+        "by_field": {},
+        "invalid_row": {
+          "count": 0,
+          "exemplar_arrival_ids": [],
+          "links_complete": true,
+        },
+        "states": {
+          "conflict_present": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "none": {
+            "count": 3,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f5",
+              "000000000000000000000000000001f6",
+              "000000000000000000000000000001f7",
+            ],
+            "links_complete": true,
+          },
+          "producer_contradiction": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+        },
+      },
+      "execution": {
+        "assessable": true,
+        "note": "success_may_be_hook_inferred",
+        "states": {
+          "cancelled": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "denied": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "failure": {
+            "count": 1,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f6",
+            ],
+            "links_complete": true,
+          },
+          "not_applicable": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "success": {
+            "count": 2,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f5",
+              "000000000000000000000000000001f7",
+            ],
+            "links_complete": true,
+          },
+          "timeout": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "unknown": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+        },
+      },
+      "normalization": {
+        "assessable": true,
+        "states": {
+          "parse_error": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "parsed": {
+            "count": 3,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f5",
+              "000000000000000000000000000001f6",
+              "000000000000000000000000000001f7",
+            ],
+            "links_complete": true,
+          },
+          "partial": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "unsupported": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+        },
+      },
+      "source_provenance": {
+        "assessable": true,
+        "states": {
+          "hook_only": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "joined": {
+            "count": 3,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f5",
+              "000000000000000000000000000001f6",
+              "000000000000000000000000000001f7",
+            ],
+            "links_complete": true,
+          },
+          "otel_only": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+        },
+      },
+      "time_anchoring": {
+        "assessable": true,
+        "states": {
+          "observed_only": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+          "occurred_anchored": {
+            "count": 3,
+            "exemplar_event_ids": [
+              "000000000000000000000000000001f5",
+              "000000000000000000000000000001f6",
+              "000000000000000000000000000001f7",
+            ],
+            "links_complete": true,
+          },
+          "unanchored": {
+            "count": 0,
+            "exemplar_event_ids": [],
+            "links_complete": true,
+          },
+        },
+      },
+    },
+    "execution": {
+      "outcomes": {
+        "cancelled": {
+          "count": 0,
+          "exemplar_event_ids": [],
+          "links_complete": true,
+        },
+        "denied": {
+          "count": 0,
+          "exemplar_event_ids": [],
+          "links_complete": true,
+        },
+        "failure": {
+          "count": 1,
+          "exemplar_event_ids": [
+            "000000000000000000000000000001f6",
+          ],
+          "links_complete": true,
+        },
+        "not_applicable": {
+          "count": 0,
+          "exemplar_event_ids": [],
+          "links_complete": true,
+        },
+        "success": {
+          "count": 2,
+          "exemplar_event_ids": [
+            "000000000000000000000000000001f5",
+            "000000000000000000000000000001f7",
+          ],
+          "links_complete": true,
+        },
+        "timeout": {
+          "count": 0,
+          "exemplar_event_ids": [],
+          "links_complete": true,
+        },
+        "unknown": {
+          "count": 0,
+          "exemplar_event_ids": [],
+          "links_complete": true,
+        },
+      },
+      "task_outcome": "not_derivable",
+    },
+    "invalid_rows": {
+      "count": 0,
+      "evidence": {
+        "count": 0,
+        "exemplar_arrival_ids": [],
+        "links_complete": true,
+      },
+    },
+  },
+  "input_contract": "gman.activity.v1",
+  "input_watermark": {
+    "matching_activity_count": 3,
+    "max_arrival_id": "1503",
+    "total_rows": 3,
+  },
+  "observation": {
+    "first_activity_observed_at": "2026-08-20T00:00:00Z",
+    "last_activity_observed_at": "2026-08-20T00:10:00Z",
+    "session_start": {
+      "count": 1,
+      "exemplar_event_ids": [
+        "000000000000000000000000000001f7",
+      ],
+      "links_complete": true,
+    },
+  },
+  "schema_version": "gman.summary.v1",
+  "session_id": "e2e-summary-session",
+  "title": {
+    "source": "none",
+  },
+}
+`;

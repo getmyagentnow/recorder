@@ -1,0 +1,23 @@
+{
+ "session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+ "transcript_path": "/home/user/.claude/projects/-PROBE-project/521ea96f-f8f1-4ed0-9967-bb781846871a.jsonl",
+ "cwd": "/PROBE/project",
+ "permission_mode": "default",
+ "hook_event_name": "PostToolUse",
+ "tool_name": "Read",
+ "tool_input": {
+  "file_path": "/PROBE/project"
+ },
+ "tool_response": {
+  "type": "text",
+  "file": {
+   "filePath": "/PROBE/project",
+   "content": "Alpha file for the phase-0 probe. Contains three lines.\nThe magic number is 41.\nEnd of alpha.\n",
+   "numLines": 4,
+   "startLine": 1,
+   "totalLines": 4
+  }
+ },
+ "tool_use_id": "toolu_01E59S7J8s8pDTHJbhTHRsn1",
+ "duration_ms": 1
+}

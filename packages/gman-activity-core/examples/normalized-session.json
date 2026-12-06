@@ -1,0 +1,2175 @@
+{
+  "schema_version": "gman.activity.v1",
+  "sessions": [
+    {
+      "schema_version": "gman.activity.v1",
+      "source": {
+        "provider": "claude_code",
+        "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a"
+      },
+      "activities": [
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:10:46.857Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "d0aded93f68382b85218feef3f5df6cb",
+          "activity_type": "session.start",
+          "execution_status": "not_applicable",
+          "normalization_status": "parsed",
+          "session": {
+            "session_source": "startup",
+            "cwd_present": true,
+            "duplicates_collapsed": 0
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 2
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:12:49.072Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "d89aee4e530cf556c1d20b64b28f6336",
+          "activity_type": "session.start",
+          "execution_status": "not_applicable",
+          "normalization_status": "parsed",
+          "session": {
+            "session_source": "resume",
+            "cwd_present": true,
+            "duplicates_collapsed": 1
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session2",
+            "record_index": 0
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:10:47.368Z",
+          "observed_at": null,
+          "sequence": 15,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "a4480d614e27bf1be64a1f54e11ac6f3",
+          "activity_type": "prompt.submit",
+          "execution_status": "not_applicable",
+          "normalization_status": "parsed",
+          "unknown_field_names": [
+            {
+              "name": "prompt_length",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-02",
+            "record_index": 15
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "c8d22a6a779369e5dc3d964cc997f797",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:10:54.019Z",
+          "observed_at": "2026-08-11T23:10:54.011Z",
+          "sequence": 21,
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01E59S7J8s8pDTHJbhTHRsn1",
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Read",
+            "is_mcp": false,
+            "target": "src/alpha.txt",
+            "input_bytes": 157,
+            "output_bytes": 102,
+            "duration_ms": 1,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "allowlisted",
+            "paths": "relative"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 4
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:10:54.363Z",
+          "observed_at": null,
+          "sequence": 26,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "b3980f8201b2ccda71a3c6da53306170",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 9,
+            "output_tokens": 714,
+            "cache_read_tokens": 0,
+            "cache_creation_tokens": 26739,
+            "cost_usd": 0.03700275,
+            "duration_ms": 6944,
+            "request_id": "req_011CdwogjDLP8b68eYt1Qzui"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-03",
+            "record_index": 7
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "23e961f2e49c19e5d2f527e870a38879",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:10:54.393Z",
+          "observed_at": "2026-08-11T23:10:54.388Z",
+          "sequence": 28,
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01RDR6wspuD13xmfpJxR7DDu",
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Read",
+            "is_mcp": false,
+            "target": "src/beta.txt",
+            "input_bytes": 156,
+            "output_bytes": 83,
+            "duration_ms": 1,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "allowlisted",
+            "paths": "relative"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 6
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:10:56.281Z",
+          "observed_at": null,
+          "sequence": 33,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "67da4fd684ed40326c87f8039a7b7526",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 8,
+            "output_tokens": 87,
+            "cache_read_tokens": 26739,
+            "cache_creation_tokens": 851,
+            "cost_usd": 0.004180649999999999,
+            "duration_ms": 1853,
+            "request_id": "req_011CdwohEpJzeWSVizaRcHse"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-04",
+            "record_index": 1
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "440255e318e68da3e2aad7e6ae954259",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:10:57.094Z",
+          "observed_at": "2026-08-11T23:10:56.314Z",
+          "sequence": 35,
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01CkTD6qMqb4Xy7pWsuFf6ya",
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Bash",
+            "is_mcp": false,
+            "input_bytes": 27,
+            "output_bytes": 8,
+            "duration_ms": 771,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 8
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "e6204b083fc460e25ca855c876aa248a",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:10:59.644Z",
+          "observed_at": "2026-08-11T23:10:59.637Z",
+          "sequence": 41,
+          "execution_status": "failure",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01LbGfTQa9VRHpKcKjtZm84u",
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Read",
+            "is_mcp": false,
+            "target": "missing.txt",
+            "input_bytes": 47,
+            "duration_ms": 2,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            },
+            "error_kind": "tool_error"
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "allowlisted",
+            "paths": "basename_only"
+          },
+          "unknown_field_names": [
+            {
+              "name": "error_type",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 10
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:10:59.656Z",
+          "observed_at": null,
+          "sequence": 44,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "711cfd41d302f521731c0d3afb3557e3",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 8,
+            "output_tokens": 120,
+            "cache_read_tokens": 27590,
+            "cache_creation_tokens": 569,
+            "cost_usd": 0.00407825,
+            "duration_ms": 2537,
+            "request_id": "req_011CdwohSKcZRdw6R9SVppRB"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-05",
+            "record_index": 5
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:01.102Z",
+          "observed_at": null,
+          "sequence": 47,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "ea7ed6182a2dec08fe4c7880725e149c",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 8,
+            "output_tokens": 82,
+            "cache_read_tokens": 28159,
+            "cache_creation_tokens": 220,
+            "cost_usd": 0.0035089,
+            "duration_ms": 1430,
+            "request_id": "req_011CdwohcJt2a9Jfq5fj8HZZ"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-05",
+            "record_index": 8
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "970ee856ecf171858ed8a3c61edd4822",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:01.401Z",
+          "observed_at": "2026-08-11T23:11:01.128Z",
+          "sequence": 49,
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01AGqi2QXan5JvjMjuffBzAB",
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Bash",
+            "is_mcp": false,
+            "input_bytes": 18,
+            "output_bytes": 28,
+            "duration_ms": 266,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 12
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:05.859Z",
+          "observed_at": null,
+          "sequence": 54,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "25453aac6f267bc95c5b755fe1d71c36",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 8,
+            "output_tokens": 285,
+            "cache_read_tokens": 28379,
+            "cache_creation_tokens": 118,
+            "cost_usd": 0.0044184,
+            "duration_ms": 4432,
+            "request_id": "req_011CdwohjxFw2Pg1r4U4KyK1"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-06",
+            "record_index": 1
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:07.793Z",
+          "observed_at": null,
+          "sequence": 59,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "ac1f5b43c69ba540b1402358620a021b",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 3,
+            "output_tokens": 151,
+            "cache_read_tokens": 0,
+            "cache_creation_tokens": 9545,
+            "cost_usd": 0.01268925,
+            "duration_ms": 1866,
+            "request_id": "req_011Cdwoi5CeRMLt72FAMkxnJ"
+          },
+          "unknown_field_names": [
+            {
+              "name": "agent.name",
+              "type": "string"
+            },
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-06",
+            "record_index": 6
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "7e3fa14c13194fc4493a5c5ddb0a8702",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:07.841Z",
+          "observed_at": "2026-08-11T23:11:07.829Z",
+          "sequence": 62,
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01PDD9MTczdsQXt1sAgGG2Sp",
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Glob",
+            "is_mcp": false,
+            "target": "src",
+            "input_bytes": 163,
+            "output_bytes": 26,
+            "duration_ms": 7,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "allowlisted",
+            "paths": "relative"
+          },
+          "unknown_field_names": [
+            {
+              "name": "agent_id",
+              "type": "string"
+            },
+            {
+              "name": "agent_type",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 16
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:08.600Z",
+          "observed_at": null,
+          "sequence": 66,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "c5856dea2406d424f9cf43da1b0e06a4",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 6,
+            "output_tokens": 4,
+            "cache_read_tokens": 9545,
+            "cache_creation_tokens": 171,
+            "cost_usd": 0.00119425,
+            "duration_ms": 730,
+            "request_id": "req_011CdwoiDLnjQn3wZuS6oZ68"
+          },
+          "unknown_field_names": [
+            {
+              "name": "agent.name",
+              "type": "string"
+            },
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-07",
+            "record_index": 1
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:08.635Z",
+          "observed_at": null,
+          "sequence": 69,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "05afeea279142aa303af59c2316d5ab5",
+          "activity_type": "subagent.summary",
+          "execution_status": "not_applicable",
+          "normalization_status": "parsed",
+          "subagent": {
+            "agent_type": "Explore",
+            "total_tokens": 9726,
+            "total_tool_uses": 1,
+            "duration_ms": 2739
+          },
+          "unknown_field_names": [
+            {
+              "name": "agent.source",
+              "type": "string"
+            },
+            {
+              "name": "is_async",
+              "type": "boolean"
+            },
+            {
+              "name": "is_built_in",
+              "type": "boolean"
+            },
+            {
+              "name": "model",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-07",
+            "record_index": 4
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "67059499ede57cd340c4cdfcfc7e001f",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:08.636Z",
+          "observed_at": "2026-08-11T23:11:05.891Z",
+          "sequence": 56,
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01MujLb3jSVbakGUxWWRuUCH",
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Agent",
+            "is_mcp": false,
+            "input_bytes": 332,
+            "output_bytes": 28,
+            "duration_ms": 2740,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 14
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "caa4d3e5ecf7e40670b2aee8fd3cd15d",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:11.753Z",
+          "observed_at": "2026-08-11T23:11:11.743Z",
+          "sequence": 75,
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01RxUoLQV3bABQ13hpWuV4nx",
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Edit",
+            "is_mcp": false,
+            "target": "src/alpha.txt",
+            "input_bytes": 255,
+            "output_bytes": 247,
+            "duration_ms": 3,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "allowlisted",
+            "paths": "relative"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 20
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:11.759Z",
+          "observed_at": null,
+          "sequence": 78,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "0cce4df6991bd3a13e9a1c6eaa800f70",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 10,
+            "output_tokens": 278,
+            "cache_read_tokens": 28497,
+            "cache_creation_tokens": 399,
+            "cost_usd": 0.00474845,
+            "duration_ms": 3095,
+            "request_id": "req_011CdwoiGo9qcgSqQp4Rjf4u"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-08",
+            "record_index": 5
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:11:15.129Z",
+          "observed_at": null,
+          "sequence": 80,
+          "correlation": {
+            "prompt_id": "176a122a-085b-4c28-839f-3d04b00adfcf"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "26e34878f673c16e49ab701ced679dd7",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 8,
+            "output_tokens": 209,
+            "cache_read_tokens": 28896,
+            "cache_creation_tokens": 407,
+            "cost_usd": 0.0044513500000000015,
+            "duration_ms": 3346,
+            "request_id": "req_011CdwoiWEY3EFu6zj5QqSrM"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-09",
+            "record_index": 0
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:13:17.505Z",
+          "observed_at": null,
+          "sequence": 15,
+          "correlation": {
+            "prompt_id": "b50065f2-e204-40ab-b5c8-21bb4bb1d92a"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "ae2d04c5453464f2b750fe18a091f1e1",
+          "activity_type": "prompt.submit",
+          "execution_status": "not_applicable",
+          "normalization_status": "parsed",
+          "unknown_field_names": [
+            {
+              "name": "prompt_length",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-11",
+            "record_index": 15
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:13:21.263Z",
+          "observed_at": null,
+          "sequence": 20,
+          "correlation": {
+            "prompt_id": "b50065f2-e204-40ab-b5c8-21bb4bb1d92a"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "0e0715893b99e51506d3b841d2ac636f",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 9,
+            "output_tokens": 260,
+            "cache_read_tokens": 29303,
+            "cache_creation_tokens": 820,
+            "cost_usd": 0.0052642999999999995,
+            "duration_ms": 3720,
+            "request_id": "req_011CdwosnQsnQqPFfhnhooha"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-12",
+            "record_index": 1
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "e6c78ac694c90858f7e16066aa4d8036",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:13:21.305Z",
+          "observed_at": "2026-08-11T23:13:21.296Z",
+          "sequence": 22,
+          "execution_status": "denied",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_01FBeoKzenYaK3NKG575PwRr",
+            "prompt_id": "b50065f2-e204-40ab-b5c8-21bb4bb1d92a",
+            "trace_id": "fb685096cc010d731d547d1e8da9db7f",
+            "span_id": "b9e8d826e0de4f21",
+            "parent_span_id": "f1d8ea66df766c9e"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Bash",
+            "is_mcp": false,
+            "input_bytes": 44,
+            "decision": {
+              "decision": "reject",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session2",
+            "record_index": 4
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:13:25.876Z",
+          "observed_at": null,
+          "sequence": 23,
+          "correlation": {
+            "prompt_id": "b50065f2-e204-40ab-b5c8-21bb4bb1d92a"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "0198aa1dfec12b2fad3f8fa08c3ff5d9",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 8,
+            "output_tokens": 336,
+            "cache_read_tokens": 30123,
+            "cache_creation_tokens": 366,
+            "cost_usd": 0.005157800000000001,
+            "duration_ms": 4566,
+            "request_id": "req_011Cdwot7ScQY1nkFkdrbQ74"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-13",
+            "record_index": 0
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "event_id": "b73e100192f1497affeba3cb4a5a31ca",
+          "activity_type": "tool.call",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:13:25.924Z",
+          "observed_at": "2026-08-11T23:13:25.914Z",
+          "sequence": 26,
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "correlation": {
+            "tool_use_id": "toolu_014PqoBV9DDhDe8kiThJJCj5",
+            "prompt_id": "b50065f2-e204-40ab-b5c8-21bb4bb1d92a",
+            "trace_id": "fb685096cc010d731d547d1e8da9db7f",
+            "span_id": "8489b9a32dd7e430",
+            "parent_span_id": "f1d8ea66df766c9e"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "tool": {
+            "name": "Edit",
+            "is_mcp": false,
+            "target": "src/alpha.txt",
+            "input_bytes": 255,
+            "output_bytes": 247,
+            "duration_ms": 2,
+            "decision": {
+              "decision": "accept",
+              "source": "config"
+            }
+          },
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "organization.id",
+              "terminal.type",
+              "transcript_path",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "allowlisted",
+            "paths": "relative"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session2",
+            "record_index": 5
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-otel/observed-2.1.167"
+          },
+          "occurred_at": "2026-08-11T23:13:28.513Z",
+          "observed_at": null,
+          "sequence": 30,
+          "correlation": {
+            "prompt_id": "b50065f2-e204-40ab-b5c8-21bb4bb1d92a"
+          },
+          "provenance": {
+            "otel": true,
+            "hook": false,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "organization.id",
+              "terminal.type",
+              "user.account_id",
+              "user.account_uuid",
+              "user.email",
+              "user.id"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "b90001e2ffc939b34b429d81afe0d5f9",
+          "activity_type": "llm.request",
+          "execution_status": "success",
+          "normalization_status": "parsed",
+          "llm": {
+            "model": "claude-haiku-4-5-20251001",
+            "input_tokens": 8,
+            "output_tokens": 94,
+            "cache_read_tokens": 30489,
+            "cache_creation_tokens": 518,
+            "cost_usd": 0.0041744,
+            "duration_ms": 2558,
+            "request_id": "req_011CdwotQhBpzSpG68Gpk1Na"
+          },
+          "unknown_field_names": [
+            {
+              "name": "cost_usd_micros",
+              "type": "number"
+            },
+            {
+              "name": "query_source",
+              "type": "string"
+            },
+            {
+              "name": "speed",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "otel-logs-14",
+            "record_index": 0
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:11:05.921Z",
+          "sequence": null,
+          "correlation": {
+            "agent_id": "adb502d6814bc0a49"
+          },
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "4a18fc69d9c912f5df28cdd94053ab46",
+          "activity_type": "subagent.lifecycle",
+          "execution_status": "not_applicable",
+          "normalization_status": "parsed",
+          "subagent": {
+            "agent_id": "adb502d6814bc0a49",
+            "agent_type": "Explore",
+            "phase": "start"
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 15
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:11:08.631Z",
+          "sequence": null,
+          "correlation": {
+            "agent_id": "adb502d6814bc0a49"
+          },
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "agent_transcript_path",
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "edd128ed06638ba10d59b302768fd56d",
+          "activity_type": "subagent.lifecycle",
+          "execution_status": "not_applicable",
+          "normalization_status": "parsed",
+          "subagent": {
+            "agent_id": "adb502d6814bc0a49",
+            "agent_type": "Explore",
+            "phase": "stop"
+          },
+          "unknown_field_names": [
+            {
+              "name": "background_tasks",
+              "type": "array"
+            },
+            {
+              "name": "last_assistant_message",
+              "type": "string"
+            },
+            {
+              "name": "session_crons",
+              "type": "array"
+            },
+            {
+              "name": "stop_hook_active",
+              "type": "boolean"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 18
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167",
+            "source_event_type": "UserPromptSubmit"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:13:17.534Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "287589fb706be7f3a5ded17e89b9ce0e",
+          "activity_type": "capture.gap",
+          "execution_status": "not_applicable",
+          "normalization_status": "unsupported",
+          "unknown_field_names": [
+            {
+              "name": "permission_mode",
+              "type": "string"
+            },
+            {
+              "name": "prompt",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session2",
+            "record_index": 3
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167",
+            "source_event_type": "Stop"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:11:15.170Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "3956f9a20b9fd8ab6d485d03782f095a",
+          "activity_type": "capture.gap",
+          "execution_status": "not_applicable",
+          "normalization_status": "unsupported",
+          "unknown_field_names": [
+            {
+              "name": "background_tasks",
+              "type": "array"
+            },
+            {
+              "name": "last_assistant_message",
+              "type": "string"
+            },
+            {
+              "name": "permission_mode",
+              "type": "string"
+            },
+            {
+              "name": "session_crons",
+              "type": "array"
+            },
+            {
+              "name": "stop_hook_active",
+              "type": "boolean"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 22
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167",
+            "source_event_type": "SessionEnd"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:13:28.580Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "3a55c7a406945d1d2e6a6f319d6d494e",
+          "activity_type": "capture.gap",
+          "execution_status": "not_applicable",
+          "normalization_status": "unsupported",
+          "unknown_field_names": [
+            {
+              "name": "reason",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session2",
+            "record_index": 8
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167",
+            "source_event_type": "SessionEnd"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:11:15.204Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "b5eba507169195a684cfe142849516aa",
+          "activity_type": "capture.gap",
+          "execution_status": "not_applicable",
+          "normalization_status": "unsupported",
+          "unknown_field_names": [
+            {
+              "name": "reason",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 23
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167",
+            "source_event_type": "SessionEnd"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:12:49.106Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "c0cb89ee91dee6c005fd47d3dabb052b",
+          "activity_type": "capture.gap",
+          "execution_status": "not_applicable",
+          "normalization_status": "unsupported",
+          "unknown_field_names": [
+            {
+              "name": "reason",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session2",
+            "record_index": 1
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167",
+            "source_event_type": "UserPromptSubmit"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:10:47.395Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "efec1b15e3ff83124b96ce832485a515",
+          "activity_type": "capture.gap",
+          "execution_status": "not_applicable",
+          "normalization_status": "unsupported",
+          "unknown_field_names": [
+            {
+              "name": "permission_mode",
+              "type": "string"
+            },
+            {
+              "name": "prompt",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 3
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+            "source_schema": "claude-code-hooks/observed-2.1.167",
+            "source_event_type": "Stop"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:13:28.545Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "ffa3134f221813a14d063f3abfed7089",
+          "activity_type": "capture.gap",
+          "execution_status": "not_applicable",
+          "normalization_status": "unsupported",
+          "unknown_field_names": [
+            {
+              "name": "background_tasks",
+              "type": "array"
+            },
+            {
+              "name": "last_assistant_message",
+              "type": "string"
+            },
+            {
+              "name": "permission_mode",
+              "type": "string"
+            },
+            {
+              "name": "session_crons",
+              "type": "array"
+            },
+            {
+              "name": "stop_hook_active",
+              "type": "boolean"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session2",
+            "record_index": 7
+          }
+        }
+      ],
+      "report": {
+        "records_in": {
+          "otel_logs": 133,
+          "otel_spans": 9,
+          "hooks": 31
+        },
+        "activities_out": 36,
+        "joined_tool_calls": 10,
+        "orphans": {},
+        "duplicates_collapsed": 1,
+        "quarantined_parse_errors": 0,
+        "unsupported_events": 13,
+        "dropped_meta": 95,
+        "foreign_session_records": 0,
+        "stripped_field_total": 195,
+        "redacted_values": 0,
+        "conflicts": 0,
+        "unknown_fields_recorded": 68,
+        "dispositions": {
+          "mapped": 61,
+          "auxiliary_joined": 0,
+          "operational": 4,
+          "meta_ignored": 95,
+          "unsupported": 13,
+          "malformed": 0
+        },
+        "records_received": 173,
+        "folded_source_duplicates": 1,
+        "correlation_quality": {
+          "incomplete": 0,
+          "ambiguous": 0,
+          "uncheckable": 0
+        }
+      }
+    },
+    {
+      "schema_version": "gman.activity.v1",
+      "source": {
+        "provider": "claude_code",
+        "source_session_id": "f2c5fc1a-611d-43d2-8ea4-64ebfac3c650"
+      },
+      "activities": [
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "f2c5fc1a-611d-43d2-8ea4-64ebfac3c650",
+            "source_schema": "claude-code-hooks/observed-2.1.167"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:10:26.940Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "3390d77709012f61df1596051b802fdd",
+          "activity_type": "session.start",
+          "execution_status": "not_applicable",
+          "normalization_status": "parsed",
+          "session": {
+            "session_source": "startup",
+            "cwd_present": true,
+            "duplicates_collapsed": 0
+          },
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 0
+          }
+        },
+        {
+          "schema_version": "gman.activity.v1",
+          "source": {
+            "provider": "claude_code",
+            "source_session_id": "f2c5fc1a-611d-43d2-8ea4-64ebfac3c650",
+            "source_schema": "claude-code-hooks/observed-2.1.167",
+            "source_event_type": "SessionEnd"
+          },
+          "occurred_at": null,
+          "observed_at": "2026-08-11T23:10:27.061Z",
+          "sequence": null,
+          "correlation": {},
+          "provenance": {
+            "otel": false,
+            "hook": true,
+            "normalizer_version": "0.1.0"
+          },
+          "content_scope": "metadata_only",
+          "privacy": {
+            "stripped_fields": [
+              "cwd",
+              "transcript_path"
+            ],
+            "preview_state": "absent",
+            "paths": "absent"
+          },
+          "event_id": "e1beb913e79bf8a7901bbca3356dbf5c",
+          "activity_type": "capture.gap",
+          "execution_status": "not_applicable",
+          "normalization_status": "unsupported",
+          "unknown_field_names": [
+            {
+              "name": "reason",
+              "type": "string"
+            }
+          ],
+          "raw_ref": {
+            "capture_id": "hooks-session1",
+            "record_index": 1
+          }
+        }
+      ],
+      "report": {
+        "records_in": {
+          "otel_logs": 15,
+          "otel_spans": 0,
+          "hooks": 2
+        },
+        "activities_out": 2,
+        "joined_tool_calls": 0,
+        "orphans": {},
+        "duplicates_collapsed": 0,
+        "quarantined_parse_errors": 0,
+        "unsupported_events": 1,
+        "dropped_meta": 15,
+        "foreign_session_records": 0,
+        "stripped_field_total": 4,
+        "redacted_values": 0,
+        "conflicts": 0,
+        "unknown_fields_recorded": 1,
+        "dispositions": {
+          "mapped": 1,
+          "auxiliary_joined": 0,
+          "operational": 0,
+          "meta_ignored": 15,
+          "unsupported": 1,
+          "malformed": 0
+        },
+        "records_received": 17,
+        "folded_source_duplicates": 0,
+        "correlation_quality": {
+          "incomplete": 0,
+          "ambiguous": 0,
+          "uncheckable": 0
+        }
+      }
+    }
+  ]
+}

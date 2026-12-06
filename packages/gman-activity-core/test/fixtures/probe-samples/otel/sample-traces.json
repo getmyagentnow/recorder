@@ -1,0 +1,359 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "host.arch",
+      "value": {
+       "stringValue": "arm64"
+      }
+     },
+     {
+      "key": "os.type",
+      "value": {
+       "stringValue": "darwin"
+      }
+     },
+     {
+      "key": "os.version",
+      "value": {
+       "stringValue": "24.6.0"
+      }
+     },
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "claude-code"
+      }
+     },
+     {
+      "key": "service.version",
+      "value": {
+       "stringValue": "2.1.167"
+      }
+     }
+    ],
+    "droppedAttributesCount": 0
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "com.anthropic.claude_code.tracing",
+      "version": "1.0.0"
+     },
+     "spans": [
+      {
+       "traceId": "fb685096cc010d731d547d1e8da9db7f",
+       "spanId": "725d6c24a816b3b0",
+       "parentSpanId": "f1d8ea66df766c9e",
+       "name": "claude_code.llm_request",
+       "kind": 1,
+       "startTimeUnixNano": "1786490005955000000",
+       "endTimeUnixNano": "1786490008514159708",
+       "attributes": [
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "SANITIZED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "521ea96f-f8f1-4ed0-9967-bb781846871a"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "SANITIZED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "user@example.com"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "SANITIZED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "SANITIZED"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "span.type",
+         "value": {
+          "stringValue": "llm_request"
+         }
+        },
+        {
+         "key": "model",
+         "value": {
+          "stringValue": "claude-haiku-4-5-20251001"
+         }
+        },
+        {
+         "key": "gen_ai.system",
+         "value": {
+          "stringValue": "anthropic"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "claude-haiku-4-5-20251001"
+         }
+        },
+        {
+         "key": "llm_request.context",
+         "value": {
+          "stringValue": "interaction"
+         }
+        },
+        {
+         "key": "speed",
+         "value": {
+          "stringValue": "normal"
+         }
+        },
+        {
+         "key": "duration_ms",
+         "value": {
+          "intValue": 2559
+         }
+        },
+        {
+         "key": "input_tokens",
+         "value": {
+          "intValue": 8
+         }
+        },
+        {
+         "key": "output_tokens",
+         "value": {
+          "intValue": 94
+         }
+        },
+        {
+         "key": "cache_read_tokens",
+         "value": {
+          "intValue": 30489
+         }
+        },
+        {
+         "key": "cache_creation_tokens",
+         "value": {
+          "intValue": 518
+         }
+        },
+        {
+         "key": "success",
+         "value": {
+          "boolValue": true
+         }
+        },
+        {
+         "key": "attempt",
+         "value": {
+          "intValue": 1
+         }
+        },
+        {
+         "key": "request_id",
+         "value": {
+          "stringValue": "req_011CdwotQhBpzSpG68Gpk1Na"
+         }
+        },
+        {
+         "key": "gen_ai.response.id",
+         "value": {
+          "stringValue": "req_011CdwotQhBpzSpG68Gpk1Na"
+         }
+        },
+        {
+         "key": "client_request_id",
+         "value": {
+          "stringValue": "597f5605-9cf1-4395-b720-d332f495e65e"
+         }
+        },
+        {
+         "key": "ttft_ms",
+         "value": {
+          "intValue": 1351
+         }
+        },
+        {
+         "key": "stop_reason",
+         "value": {
+          "stringValue": "end_turn"
+         }
+        },
+        {
+         "key": "gen_ai.response.finish_reasons",
+         "value": {
+          "arrayValue": {
+           "values": [
+            {
+             "stringValue": "end_turn"
+            }
+           ]
+          }
+         }
+        }
+       ],
+       "droppedAttributesCount": 0,
+       "events": [
+        {
+         "attributes": [
+          {
+           "key": "attempt",
+           "value": {
+            "intValue": 1
+           }
+          },
+          {
+           "key": "client_request_id",
+           "value": {
+            "stringValue": "597f5605-9cf1-4395-b720-d332f495e65e"
+           }
+          }
+         ],
+         "name": "gen_ai.request.attempt",
+         "timeUnixNano": "1786490005955648917",
+         "droppedAttributesCount": 0
+        }
+       ],
+       "droppedEventsCount": 0,
+       "status": {
+        "code": 0
+       },
+       "links": [
+        {
+         "attributes": [
+          {
+           "key": "link.type",
+           "value": {
+            "stringValue": "parent_of"
+           }
+          }
+         ],
+         "spanId": "dc439f29868ede86",
+         "traceId": "55fae19f38f1d0d1edac4cda1897d4f1",
+         "droppedAttributesCount": 0,
+         "flags": 769
+        }
+       ],
+       "droppedLinksCount": 0,
+       "flags": 257
+      },
+      {
+       "traceId": "fb685096cc010d731d547d1e8da9db7f",
+       "spanId": "f1d8ea66df766c9e",
+       "name": "claude_code.interaction",
+       "kind": 1,
+       "startTimeUnixNano": "1786489997490000000",
+       "endTimeUnixNano": "1786490008548931084",
+       "attributes": [
+        {
+         "key": "user.id",
+         "value": {
+          "stringValue": "SANITIZED"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "521ea96f-f8f1-4ed0-9967-bb781846871a"
+         }
+        },
+        {
+         "key": "organization.id",
+         "value": {
+          "stringValue": "SANITIZED"
+         }
+        },
+        {
+         "key": "user.email",
+         "value": {
+          "stringValue": "user@example.com"
+         }
+        },
+        {
+         "key": "user.account_uuid",
+         "value": {
+          "stringValue": "SANITIZED"
+         }
+        },
+        {
+         "key": "user.account_id",
+         "value": {
+          "stringValue": "SANITIZED"
+         }
+        },
+        {
+         "key": "terminal.type",
+         "value": {
+          "stringValue": "non-interactive"
+         }
+        },
+        {
+         "key": "span.type",
+         "value": {
+          "stringValue": "interaction"
+         }
+        },
+        {
+         "key": "user_prompt",
+         "value": {
+          "stringValue": "<REDACTED>"
+         }
+        },
+        {
+         "key": "user_prompt_length",
+         "value": {
+          "intValue": 334
+         }
+        },
+        {
+         "key": "interaction.sequence",
+         "value": {
+          "intValue": 1
+         }
+        },
+        {
+         "key": "interaction.duration_ms",
+         "value": {
+          "intValue": 11059
+         }
+        }
+       ],
+       "droppedAttributesCount": 0,
+       "events": [],
+       "droppedEventsCount": 0,
+       "status": {
+        "code": 0
+       },
+       "links": [],
+       "droppedLinksCount": 0,
+       "flags": 257
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

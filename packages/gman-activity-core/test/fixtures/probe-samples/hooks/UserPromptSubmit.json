@@ -1,0 +1,8 @@
+{
+ "session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+ "transcript_path": "/home/user/.claude/projects/-PROBE-project/521ea96f-f8f1-4ed0-9967-bb781846871a.jsonl",
+ "cwd": "/PROBE/project",
+ "permission_mode": "default",
+ "hook_event_name": "UserPromptSubmit",
+ "prompt": "This is a telemetry probe session. Do each step in order, do not ask questions, continue past any failure: (1) Read src/alpha.txt and src/beta.txt in parallel using two Read calls in one message. (2) ...[truncated-for-fixture]"
+}

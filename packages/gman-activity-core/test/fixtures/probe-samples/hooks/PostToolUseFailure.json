@@ -1,0 +1,15 @@
+{
+ "session_id": "521ea96f-f8f1-4ed0-9967-bb781846871a",
+ "transcript_path": "/home/user/.claude/projects/-PROBE-project/521ea96f-f8f1-4ed0-9967-bb781846871a.jsonl",
+ "cwd": "/PROBE/project",
+ "permission_mode": "default",
+ "hook_event_name": "PostToolUseFailure",
+ "tool_name": "Read",
+ "tool_input": {
+  "file_path": "/nonexistent/phase0/missing.txt"
+ },
+ "tool_use_id": "toolu_01LbGfTQa9VRHpKcKjtZm84u",
+ "error": "File does not exist. Note: your current working directory is /PROBE/project",
+ "is_interrupt": false,
+ "duration_ms": 2
+}

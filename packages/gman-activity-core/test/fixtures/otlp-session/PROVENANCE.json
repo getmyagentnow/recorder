@@ -1,0 +1,37 @@
+{
+  "provider": "claude_code",
+  "source": "a genuine Claude Code session's native OTel logs, captured locally (~/.gman/raw) and sanitized",
+  "observed_adapter": "claude-code/observed-2.1.x",
+  "admitted_source_boundary": "single Claude Code OTel session; OTLP-logs only; the one local session emitting assistant_response; 167 admitted log records",
+  "admitted_record_total": 167,
+  "observation_window_utc_shifted": {
+    "start": "2026-01-01T00:00:00.000Z",
+    "end": "2026-01-01T00:07:46.415Z"
+  },
+  "event_type_counts": {
+    "hook_execution_start": 38,
+    "hook_execution_complete": 38,
+    "hook_registered": 7,
+    "mcp_server_connection": 1,
+    "user_prompt": 2,
+    "api_request": 26,
+    "assistant_response": 19,
+    "tool_decision": 18,
+    "tool_result": 18
+  },
+  "correlation": {
+    "request_records": 26,
+    "response_records": 19,
+    "exactly_matched_responses": 19,
+    "note": "26 api_request records; 19 assistant_response records; all 19 responses resolve to exactly one api_request by (session, request_id)"
+  },
+  "sanitization_rules": [
+    "record-field + attribute allowlist (deny by default)",
+    "dropped: prompt/response content and content-derived lengths (response, response_length, prompt, prompt_length)",
+    "dropped: user/account/organization/message/machine/terminal identifiers and absolute paths",
+    "ids (session/request/prompt/tool) replaced with deterministic synthetic values preserving correlations",
+    "timestamps shifted to 2026-01-01T00:00:00Z base, order + relative timing preserved",
+    "logRecord rebuilt from scratch (no body/trace/span/severity carried over)"
+  ],
+  "fixture_sha256": "70a21e5b197944bd628660fa18207eead3532bb670d6d54cdf0d43d017ebb280"
+}

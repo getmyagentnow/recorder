@@ -1,0 +1,26 @@
+{
+  "name": "@gman-ai/hooks",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GMAN hooks — local Claude Code capture (hooks + loopback OTLP), durable journal/raw store, deterministic finality, and a fail-closed credential/config delivery boundary (capture is never blocked by delivery failures). Cloud forwarding is OFF by default.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@gman-ai/activity-core": "file:../gman-activity-core",
+    "postgres": "3.4.10"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3",
+    "vitest": "^1.6.0"
+  }
+}
