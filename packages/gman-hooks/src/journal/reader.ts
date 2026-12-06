@@ -5,7 +5,7 @@
 
 import fs from "fs";
 import type { JournalRecord } from "../types";
-import { scanFrames } from "./framing";
+import { scanFrames, type DecodedFrame } from "./framing";
 import { listSegments, segmentPath } from "./writer";
 
 export interface JournalCursor {
@@ -24,7 +24,51 @@ export function zeroCursor(): JournalCursor {
 export interface ReadResult {
   records: JournalRecord[];
   corruptRecords: number;
+  /** Frames of split requests that were never completed (the writer died mid-batch); never passed on. */
+  abandonedBatchFrames: number;
   cursor: JournalCursor;
+}
+
+/**
+ * Pass on a split request only once all its parts are present, in order, with nothing between them. The writer
+ * puts a batch in one segment with one write under the journal lock, so:
+ *   - a batch still incomplete at the end of the active segment may still be being written: hold it back
+ *     (`holdFrom`), and read it again next time;
+ *   - anything else that interrupts a batch (another frame, a gap from a torn part, the end of a sealed segment)
+ *     means its writer died: drop the parts already seen.
+ */
+export function gateBatches(frames: DecodedFrame[], segmentIsActive: boolean): { pass: DecodedFrame[]; holdFrom: number | null; abandoned: number } {
+  const pass: DecodedFrame[] = [];
+  let abandoned = 0;
+  let open: { id: string; parts: number; frames: DecodedFrame[] } | null = null;
+  for (const f of frames) {
+    const b = f.header.batch;
+    if (open && (!b || b.id !== open.id || b.part !== open.frames.length)) {
+      abandoned += open.frames.length;
+      open = null;
+    }
+    if (!b) {
+      pass.push(f);
+      continue;
+    }
+    if (!open) {
+      if (b.part !== 0 || !(b.parts >= 1)) {
+        abandoned += 1; // a later part whose start was lost
+        continue;
+      }
+      open = { id: b.id, parts: b.parts, frames: [] };
+    }
+    open.frames.push(f);
+    if (open.frames.length === open.parts) {
+      pass.push(...open.frames);
+      open = null;
+    }
+  }
+  if (open) {
+    if (segmentIsActive) return { pass, holdFrom: open.frames[0].offset, abandoned };
+    abandoned += open.frames.length;
+  }
+  return { pass, holdFrom: null, abandoned };
 }
 
 /**
@@ -36,6 +80,7 @@ export function readFrom(journalBase: string, cursor: JournalCursor, maxFrameByt
   const segs = listSegments(journalBase);
   const records: JournalRecord[] = [];
   let corrupt = 0;
+  let abandoned = 0;
   let cur: JournalCursor = { ...cursor };
 
   const maxSeg = segs.length ? segs[segs.length - 1] : 0;
@@ -53,19 +98,21 @@ export function readFrom(journalBase: string, cursor: JournalCursor, maxFrameByt
       break;
     }
     const scan = scanFrames(buf, cur.byteOffset, maxFrameBytes);
-    for (const f of scan.frames) {
+    const isActive = cur.segment === maxSeg;
+    const gate = gateBatches(scan.frames, isActive);
+    for (const f of gate.pass) {
       records.push({ header: f.header, payload: f.payload, offset: cur.globalOffset, segment: cur.segment });
       cur.globalOffset += 1;
     }
     corrupt += scan.corruptRecords;
-    cur.byteOffset = scan.consumed;
+    abandoned += gate.abandoned;
+    cur.byteOffset = gate.holdFrom ?? scan.consumed;
 
-    const isActive = cur.segment === maxSeg;
     if (isActive) break; // stop at the active segment's current tail
     // Sealed segment fully consumed → advance.
     cur = { segment: cur.segment + 1, byteOffset: 0, globalOffset: cur.globalOffset };
   }
-  return { records, corruptRecords: corrupt, cursor: cur };
+  return { records, corruptRecords: corrupt, abandonedBatchFrames: abandoned, cursor: cur };
 }
 
 /** Convenience: read everything from the start. */

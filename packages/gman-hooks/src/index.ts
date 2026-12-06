@@ -14,6 +14,8 @@ export * from "./capture/session-map";
 export * from "./capture/finality";
 export * from "./capture/service";
 export * from "./capture/otlp-receiver";
+export * from "./capture/otlp-split";
+export * from "./capture/receiver-outcomes";
 export * from "./delivery/response-policy";
 export * from "./delivery/ingest-client";
 export * from "./delivery/outbox";

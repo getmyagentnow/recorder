@@ -25,8 +25,14 @@ starts it in the background, at most once every 30 seconds, and doesn't wait for
 
 **Telemetry.** Claude Code's own OTel logs exporter sends OTLP/HTTP JSON to the recorder's receiver. The receiver binds
 `127.0.0.1` on a port chosen at install time and rejects any request without the per-install secret header, which is
-configured alongside the exporter settings. A body must fit in one journal frame (about 250 KiB decompressed, 4 MiB
-compressed); a larger one is refused with 413. The receiver answers 200 only after the payload is in the journal. Telemetry sent while the daemon is down is lost; `gman doctor`
+configured alongside the exporter settings. Bodies are capped at 4 MiB compressed and 32 MiB decompressed, enforced
+while streaming. A request that fits one journal frame (about 250 KiB) is stored as received. A larger one is split
+into several valid OTLP requests, each record under its own resource and scope, and stored as one batch: the frames go
+in with a single write under the journal lock, and readers pass a batch on only when every part is present, so a
+crash mid-write leaves nothing behind. Replies follow OTLP/HTTP: 200 once stored, with `partialSuccess` if a single
+record was too large for any frame; 503 with `Retry-After` when the journal is busy or failing, which the exporter
+retries; 400 or 413 only for data that can never be stored. Refusals and retries are counted in
+`state/telemetry-outcomes.json`, and `gman doctor` reports them. Telemetry sent while the daemon is down is lost; `gman doctor`
 reports the downtime windows.
 
 ## Journal and raw store
