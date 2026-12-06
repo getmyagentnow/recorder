@@ -1,7 +1,10 @@
 # @gman-ai/recorder
 
-Records what Claude Code does in your projects (tool calls, model calls, subagents, failures) as structured,
+Records what your coding agents do in your projects (tool calls, model calls, subagents, failures) as structured,
 metadata-only evidence you can review afterwards. It also records where the record has gaps, instead of hiding them.
+
+Supported agents: Claude Code today. More coding agents are coming; each is added as an adapter, and requests are
+welcome as issues.
 
 ## Quickstart
 

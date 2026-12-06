@@ -1,8 +1,12 @@
 # GMAN recorder
 
-Records what Claude Code does in your projects (tool calls, model calls, subagents, failures, and where the record has
-gaps) as activity records without prompt text, file contents or command output. Keep them on your machine, send them to
-your own Postgres, or send them to GMAN cloud.
+Records what your coding agents do in your projects (tool calls, model calls, subagents, failures, and where the
+record has gaps) as activity records without prompt text, file contents or command output. Keep them on your machine,
+send them to your own Postgres, or send them to GMAN cloud.
+
+**Supported agents:** Claude Code today, with more coding agents to come. Capture is built around per-agent adapters
+(`packages/gman-activity-core/src/adapters/`), so adding an agent means adding an adapter, not changing the pipeline.
+If there's an agent you want supported, open a feature request.
 
 Status: 0.x, early. See [CHANGELOG.md](packages/gman-recorder/CHANGELOG.md).
 

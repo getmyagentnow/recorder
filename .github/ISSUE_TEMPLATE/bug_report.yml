@@ -1,0 +1,26 @@
+name: Bug report
+description: Something in the recorder doesn't work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: gman doctor output
+      description: Run `npx @gman-ai/recorder doctor` and paste the output. It contains no secrets, but check it for paths you'd rather not share.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Recorder (`gman version`), Node, OS, and your agent with its version (for example Claude Code 2.1.337).
+    validations:
+      required: true

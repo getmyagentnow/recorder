@@ -1,7 +1,9 @@
 # How the recorder works
 
-This describes the path a Claude Code event takes from capture to a stored activity record, what each stage keeps, and
-where the trust boundaries are. Paths assume the default `GMAN_HOME` of `~/.gman`.
+This describes the path a coding agent's event takes from capture to a stored activity record, what each stage keeps,
+and where the trust boundaries are. Claude Code is the agent supported today; the agent-specific parts are the hook and
+telemetry setup in `gman init` and the adapters in `gman-activity-core`, and everything after normalization is
+agent-neutral. Paths assume the default `GMAN_HOME` of `~/.gman`.
 
 ```
 Claude Code hooks ──► gman hook ──┐

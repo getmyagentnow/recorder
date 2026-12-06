@@ -1,7 +1,7 @@
 {
   "name": "@gman-ai/recorder",
   "version": "0.1.0",
-  "description": "Records what Claude Code does in your projects: tool calls, model calls, subagents and gaps, as checkable evidence. One command to set up.",
+  "description": "Records what your coding agents do in your projects: tool calls, model calls, subagents and gaps, as checkable evidence. Claude Code today, more agents to come. One command to set up.",
   "license": "MIT",
   "homepage": "https://getmyagentnow.com",
   "repository": {
@@ -14,6 +14,8 @@
     "email": "founder@getmyagentnow.com"
   },
   "keywords": [
+    "coding-agents",
+    "ai-agents",
     "claude-code",
     "agents",
     "observability",
