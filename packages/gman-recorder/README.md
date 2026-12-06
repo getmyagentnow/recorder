@@ -15,7 +15,8 @@ welcome as issues.
 That's it. No account is needed; by default everything stays on your machine under `~/.gman`.
 
 Requires Node 22, 24 or 26 and Claude Code on macOS, Linux or WSL. Native Windows isn't supported yet. Tested with
-Claude Code 2.1.303; anything the recorder doesn't recognize from another version is recorded as a gap, not guessed.
+Claude Code 2.1.303 through 2.1.337; anything the recorder doesn't recognize from another version is recorded as a
+gap, not guessed.
 
 Status: 0.x. Usable, but the command line and the record format can still change between minor versions; changes are
 listed in CHANGELOG.md.
