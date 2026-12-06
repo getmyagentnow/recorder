@@ -23,7 +23,7 @@ import { clearWorkerPause } from "../delivery/sinks-status.ts";
 import { readSinksConfig, writeSinksConfig, readEnvFile } from "../delivery/sinks-config.ts";
 import { connect, classifyPgError } from "../../../gman-hooks/src/delivery/sinks/postgres-sink.ts";
 
-export const DEFAULT_CLOUD_GATEWAY = "https://getmyagentnow-ui-production.up.railway.app";
+export const DEFAULT_CLOUD_GATEWAY = "https://api.getmyagentnow.com";
 const EXIT = { OK: 0, ERROR: 1, USAGE: 2, RUNTIME: 3 } as const;
 
 /** How the user invoked us, for printing follow-up commands they can paste. */
