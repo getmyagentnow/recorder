@@ -124,21 +124,22 @@ describe("receiver never 2xx without a stored frame", () => {
     });
   }
 
-  it("a body larger than the journal frame gets 507 and stores nothing", async () => {
+  it("a single record larger than the journal frame gets 413 and stores nothing", async () => {
     const journal = path.join(dir, "journal", "records.log");
-    // Coherent limit: frame 64KB → receiver clamps body to <60KB. Send ~300KB.
+    // Frame 64KB; one ~300KB record can't be split small enough to store.
     const server = createOtlpReceiver({ port: 0, journalPath: journal, nodeNs: NS, maxCompressedBytes: 1e7, maxDecompressedBytes: 32 * 1024 * 1024, maxFrameBytes: 64 * 1024, now: () => 1 });
     const port = await listen(server);
     const big = Buffer.from(JSON.stringify({ resourceLogs: [{ scopeLogs: [{ logRecords: [{ attributes: [{ key: "pad", value: { stringValue: "z".repeat(300 * 1024) } }] }] }] }] }));
     const status = await post(port, "/v1/logs", big);
-    expect(status).toBe(413); // decompressed/body cap, streamed abort — not 200
+    expect(status).toBe(413); // nothing storable — not 200
     expect(readJournal(journal).records).toHaveLength(0);
     server.close();
   });
 
   it("a gzip bomb is aborted mid-stream (413), stores nothing", async () => {
     const journal = path.join(dir, "journal", "records.log");
-    const server = createOtlpReceiver({ port: 0, journalPath: journal, nodeNs: NS, maxCompressedBytes: 1e7, maxDecompressedBytes: 32 * 1024 * 1024, maxFrameBytes: 64 * 1024, now: () => 1 });
+    // The decompressed cap is what stops a bomb; 1 MiB here so the 2 MiB inflation crosses it.
+    const server = createOtlpReceiver({ port: 0, journalPath: journal, nodeNs: NS, maxCompressedBytes: 1e7, maxDecompressedBytes: 1024 * 1024, maxFrameBytes: 64 * 1024, now: () => 1 });
     const port = await listen(server);
     const bomb = gzipSync(Buffer.alloc(2 * 1024 * 1024, 0x41)); // small compressed, huge inflated
     const status = await post(port, "/v1/logs", bomb, { "content-encoding": "gzip" });

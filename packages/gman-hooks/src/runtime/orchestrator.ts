@@ -13,6 +13,7 @@ import { nodeNamespace } from "../ids";
 import { CaptureService } from "../capture/service";
 import { SessionMap } from "../capture/session-map";
 import { createOtlpReceiver } from "../capture/otlp-receiver";
+import { recordTelemetryOutcome } from "../capture/receiver-outcomes";
 import { gcRaw } from "../capture/raw-store";
 import { makeRawMirror, type RawMirror } from "./raw-mirror";
 import { readHeartbeatAuthority } from "./lifecycle";
@@ -433,6 +434,7 @@ export class Orchestrator {
       now: this.now,
       localSecret: this.cfg.localSecret,
       onIngested: (slotFp) => this.recordIngestProof(slotFp), // ingest-only proof channel
+      onOutcome: (o) => recordTelemetryOutcome(this.paths.root, o, this.now()),
     });
     try {
       await new Promise<void>((resolve, reject) => {

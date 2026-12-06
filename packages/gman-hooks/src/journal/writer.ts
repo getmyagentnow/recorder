@@ -23,13 +23,13 @@ const LOCK_STALE_MS = 10_000;
 const LOCK_WAIT_MS = 15_000; // about what the previous 500 backed-off retries allowed
 
 /** Acquire the append lock on the journal directory, or return null (fail-open). */
-async function acquireAppendLock(journalDir: string): Promise<(() => Promise<void>) | null> {
+async function acquireAppendLock(journalDir: string, waitMs = LOCK_WAIT_MS): Promise<(() => Promise<void>) | null> {
   fs.mkdirSync(journalDir, { recursive: true, mode: 0o700 });
   try {
     return await acquireDirLock(journalDir, {
       staleMs: LOCK_STALE_MS, // a crashed holder's lock is reclaimed after this
       refreshMs: 2000, // a live long holder is never judged abandoned
-      waitMs: LOCK_WAIT_MS,
+      waitMs,
     });
   } catch {
     return null; // contention/timeout/error — caller drops the record, fail-open
@@ -60,12 +60,58 @@ export async function appendRecordSafe(
   opts: AppendOptions
 ): Promise<AppendResult> {
   const journalDir = path.dirname(journalBase);
-  const release = await acquireAppendLock(journalDir);
+  const release = await acquireAppendLock(journalDir, opts.lockWaitMs);
   if (!release) {
     return { capture_id: opts.captureId ?? newCaptureId(nodeNs), bytes: 0, segment: segmentPath(journalBase, 0), rejected: "lock" };
   }
   try {
     return appendRecord(journalBase, nodeNs, kind, payload, opts);
+  } finally {
+    try { await release(); } catch { /* already released/compromised — safe */ }
+  }
+}
+
+export interface BatchAppendResult {
+  capture_ids: string[];
+  bytes: number;
+  segment: string;
+  rejected?: "oversized" | "lock";
+}
+
+/**
+ * Append the parts of one split request as consecutive frames of a batch, under one lock hold and in one write, so
+ * no other frame can land between them. Readers ignore a batch until every part is there, which makes a crash
+ * mid-write leave nothing behind rather than half a request.
+ */
+export async function appendBatchSafe(
+  journalBase: string,
+  nodeNs: string,
+  kind: CaptureSourceKind,
+  parts: Buffer[],
+  opts: Omit<AppendOptions, "captureId" | "originalBytes" | "truncated">
+): Promise<BatchAppendResult> {
+  const maxFrame = opts.maxFrameBytes ?? 256 * 1024;
+  const batchId = newCaptureId(nodeNs);
+  const captureIds = parts.map(() => newCaptureId(nodeNs));
+  const frames = parts.map((payload, i) =>
+    encodeFrame({ v: 1, capture_id: captureIds[i], kind, original_bytes: payload.length, truncated: false, at_ms: opts.atMs, batch: { id: batchId, part: i, parts: parts.length } }, payload)
+  );
+  if (frames.some((f) => f.length > maxFrame)) return { capture_ids: [], bytes: 0, segment: segmentPath(journalBase, 0), rejected: "oversized" };
+  const all = Buffer.concat(frames);
+  const release = await acquireAppendLock(path.dirname(journalBase), opts.lockWaitMs);
+  if (!release) return { capture_ids: [], bytes: 0, segment: segmentPath(journalBase, 0), rejected: "lock" };
+  try {
+    ensureDir(path.dirname(journalBase));
+    // The whole batch goes in one segment, so a reader never has to follow a batch across a rotation.
+    const { path: segPath } = activeSegment(journalBase, opts.maxSegmentBytes ?? 16 * 1024 * 1024, all.length);
+    const fd = openSegmentSafe(segPath);
+    try {
+      writeAll(fd, all);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return { capture_ids: captureIds, bytes: all.length, segment: segPath };
   } finally {
     try { await release(); } catch { /* already released/compromised — safe */ }
   }
@@ -86,6 +132,8 @@ export interface AppendOptions {
   maxFrameBytes?: number;
   /** Rotate to a new segment when the active one would exceed this. */
   maxSegmentBytes?: number;
+  /** How long a serialized append waits for the journal lock before giving up. */
+  lockWaitMs?: number;
 }
 
 function ensureDir(dir: string): void {

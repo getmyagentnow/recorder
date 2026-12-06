@@ -17,6 +17,11 @@ export interface JournalHeader {
   truncated: boolean;
   /** Wall-clock ms at append time, best-effort (ordering is not causal). */
   at_ms: number;
+  /**
+   * Set when one request was split across several frames. Readers pass the frames on only once all `parts` are
+   * present, contiguously, so a batch is stored whole or not at all.
+   */
+  batch?: { id: string; part: number; parts: number };
 }
 
 export interface JournalRecord {

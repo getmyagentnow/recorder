@@ -6,6 +6,7 @@ import path from "node:path";
 import type { GmanLayout } from "../runtime/paths.ts";
 import type { InitRecord } from "../runtime/manifest.ts";
 import { LOCKED_HOOK_EVENTS } from "../../../gman-hooks/src/install/settings.ts";
+import { readTelemetryOutcomes } from "../../../gman-hooks/src/capture/receiver-outcomes.ts";
 import { hookCommand, otelUserEnv, autostartMarker } from "./init.ts";
 import { stableLauncherPath } from "../lifecycle/promote.ts";
 import { hookCommands, parseSettings } from "../settings/json-edit.ts";
@@ -147,6 +148,9 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
     else if (jm) out.push({ status: "warn", label: "telemetry in", detail: "hooks have recorded events but no telemetry has arrived yet", fix: "start a new Claude Code session (telemetry settings are read when a session starts), then check again" });
   }
 
+  // Telemetry the receiver refused for good, or told Claude Code to resend.
+  out.push(...telemetryOutcomeChecks(L.root, Date.now(), inv));
+
   // Delivery.
   const worker = readJson(path.join(L.root, "worker-state.json"));
   let target;
@@ -199,4 +203,43 @@ export function renderChecks(checks: Check[], io: { out: (s: string) => void }):
     if (c.fix && c.status !== "ok") io.out(`        ${"".padEnd(12)} fix: ${c.fix}`);
   }
   return checks.some((c) => c.status === "fail");
+}
+
+const LOST_WHY: Record<string, string> = {
+  too_large: "request over the receiver's limit (4 MiB compressed, 32 MiB uncompressed)",
+  bad_gzip: "corrupt gzip body",
+  unreadable: "a large body that wasn't OTLP JSON",
+  record_too_large: "single record larger than a journal frame (about 250 KiB)",
+};
+
+/** Lines for telemetry lost at the receiver (always shown) and resends asked for in the last day. */
+export function telemetryOutcomeChecks(root: string, now: number, inv = "gman"): Check[] {
+  const t = readTelemetryOutcomes(root);
+  const out: Check[] = [];
+  const lost = Object.entries(t.lost);
+  if (lost.length) {
+    const requests = lost.reduce((n, [, c]) => n + c.requests, 0);
+    const records = lost.reduce((n, [, c]) => n + c.records, 0);
+    const first = Math.min(...lost.map(([, c]) => c.first_ms));
+    const last = Math.max(...lost.map(([, c]) => c.last_ms));
+    const why = lost.map(([k, c]) => `${LOST_WHY[k.split(":")[1]] ?? k} ×${c.requests}`).join("; ");
+    out.push({
+      status: "warn",
+      label: "telemetry lost",
+      detail: `${requests} request(s)${records ? `, ${records} record(s)` : ""} refused since ${iso(first)}, last ${ago(last)}: ${why}. Hook records for that time are unaffected`,
+      fix: "if this count keeps growing, report it with this output",
+    });
+  }
+  const recent = Object.entries(t.retried).filter(([, c]) => now - c.last_ms < 24 * 3600_000);
+  if (recent.length) {
+    const n = recent.reduce((a, [, c]) => a + c.requests, 0);
+    const busy = recent.every(([k]) => k.endsWith(":journal_busy"));
+    out.push({
+      status: "warn",
+      label: "telemetry retried",
+      detail: `${n} request(s) told to resend since ${iso(Math.min(...recent.map(([, c]) => c.first_ms)))} because the journal was ${busy ? "busy" : "failing to write"}; Claude Code resends, but gives up after several tries`,
+      fix: busy ? `usually transient; if it persists, run \`${inv} restart\`` : `check free disk space and permissions under ${root}`,
+    });
+  }
+  return out;
 }
