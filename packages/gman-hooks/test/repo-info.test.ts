@@ -13,7 +13,7 @@ let dir: string;
 beforeEach(() => (dir = fs.mkdtempSync(path.join(os.tmpdir(), "gman-repo-"))));
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-const TOKEN = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+const TOKEN = "ghp_abcdefghijklmnopqrstuvwxy"; // token-shaped (secret check needs 20+ chars), not a real one
 const HEX32 = /^[0-9a-f]{32}$/;
 
 /** A minimal .git directory, written by hand: no git binary needed. */
@@ -23,13 +23,13 @@ function fakeRepo(root: string, opts: { head?: string; config?: string } = {}): 
   if (opts.config !== undefined) fs.writeFileSync(path.join(root, ".git", "config"), opts.config);
   return root;
 }
-const ORIGIN = `[core]\n\tbare = false\n[remote "upstream"]\n\turl = git@github.com:other/fork.git\n[remote "origin"]\n\turl = https://dev:${TOKEN}@GitHub.com:443/Acme/Api.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`;
+const ORIGIN = `[core]\n\tbare = false\n[remote "upstream"]\n\turl = git@code.example.com:other/fork.git\n[remote "origin"]\n\turl = https://dev:${TOKEN}@CODE.example.com:443/Acme/Api.git\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`;
 
 describe("normalizeRemote", () => {
   it.each([
-    ["https://github.com/acme/api.git", "github.com/acme/api"],
-    [`https://dev:${TOKEN}@GitHub.com:443/Acme/Api.git`, "github.com/Acme/Api"],
-    ["git@github.com:acme/api.git", "github.com/acme/api"],
+    ["https://code.example.com/acme/api.git", "code.example.com/acme/api"],
+    [`https://dev:${TOKEN}@CODE.example.com:443/Acme/Api.git`, "code.example.com/Acme/Api"],
+    ["git@code.example.com:acme/api.git", "code.example.com/acme/api"],
     ["ssh://git@gitlab.example.com:2222/group/sub/proj.git", "gitlab.example.com/group/sub/proj"],
     ["https://dev.azure.com/org/proj/_git/repo?x=1#y", "dev.azure.com/org/proj/_git/repo"],
     ["/srv/git/internal.git", "internal"],
@@ -45,7 +45,7 @@ describe("readGitFacts", () => {
   it("finds the repository from a subdirectory and reads origin and the branch", () => {
     const root = fakeRepo(path.join(dir, "api"), { config: ORIGIN });
     fs.mkdirSync(path.join(root, "src", "deep"), { recursive: true });
-    expect(readGitFacts(path.join(root, "src", "deep"))).toEqual({ root, remote: "github.com/Acme/Api", branch: "feat/billing-export" });
+    expect(readGitFacts(path.join(root, "src", "deep"))).toEqual({ root, remote: "code.example.com/Acme/Api", branch: "feat/billing-export" });
   });
 
   it("follows a worktree's .git file to its HEAD and the shared config", () => {
@@ -57,7 +57,7 @@ describe("readGitFacts", () => {
     const wt = path.join(dir, "wt");
     fs.mkdirSync(wt);
     fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${wtGit}\n`);
-    expect(readGitFacts(wt)).toEqual({ root: wt, remote: "github.com/Acme/Api", branch: "fix/x" });
+    expect(readGitFacts(wt)).toEqual({ root: wt, remote: "code.example.com/Acme/Api", branch: "fix/x" });
   });
 
   it("has no branch on a detached HEAD and no remote when none is configured", () => {
@@ -78,7 +78,7 @@ describe("readGitFacts", () => {
 
 describe("repoRef and the repo key", () => {
   const key = Buffer.alloc(32, 7);
-  const facts = { root: "/w/api", remote: "github.com/acme/api", branch: "main" };
+  const facts = { root: "/w/api", remote: "code.example.com/acme/api", branch: "main" };
 
   it("gives keyed 32-hex ids that are stable per key and differ across keys", () => {
     const a = repoRef(facts, key);
@@ -86,11 +86,11 @@ describe("repoRef and the repo key", () => {
     expect(a.branch_id).toMatch(HEX32);
     expect(repoRef(facts, key)).toEqual(a);
     expect(repoRef(facts, Buffer.alloc(32, 8)).id).not.toBe(a.id);
-    expect(a).toMatchObject({ name: "github.com/acme/api", branch: "main" });
+    expect(a).toMatchObject({ name: "code.example.com/acme/api", branch: "main" });
   });
 
   it("scopes branch ids to their repository", () => {
-    expect(repoRef({ ...facts, remote: "github.com/acme/web" }, key).branch_id).not.toBe(repoRef(facts, key).branch_id);
+    expect(repoRef({ ...facts, remote: "code.example.com/acme/web" }, key).branch_id).not.toBe(repoRef(facts, key).branch_id);
   });
 
   it("uses the root path as identity without a remote, and its basename as the name", () => {
@@ -161,7 +161,7 @@ describe("end to end: journal -> session.start and tool.call -> sinks", () => {
   it("attaches session.repo and carries exit code and category", () => {
     const { items } = capture({});
     const start = items.map((i) => i.activity as any).find((a) => a.activity_type === "session.start");
-    expect(start.session.repo).toMatchObject({ name: "github.com/Acme/Api", branch: "feat/billing-export" });
+    expect(start.session.repo).toMatchObject({ name: "code.example.com/Acme/Api", branch: "feat/billing-export" });
     expect(start.session.repo.id).toMatch(HEX32);
     const call = items.map((i) => i.activity as any).find((a) => a.activity_type === "tool.call");
     expect(call.tool).toMatchObject({ name: "Bash", exit_code: 127, command_category: "script" });
@@ -172,11 +172,11 @@ describe("end to end: journal -> session.start and tool.call -> sinks", () => {
     const { cloud, posts, localText } = await deliver(items, {});
     const start = posts.find((p) => p.activity.activity_type === "session.start")!.activity;
     expect(Object.keys(start.session.repo).sort()).toEqual(["branch_id", "id"]);
-    for (const bad of ["Acme", "Api", "billing-export", TOKEN, "github.com", "zz-cmd-marker", "zz-desc-marker", "zz-err-marker", "python3", "Exit code", dir]) {
+    for (const bad of ["Acme", "Api", "billing-export", TOKEN, "code.example.com", "zz-cmd-marker", "zz-desc-marker", "zz-err-marker", "python3", "Exit code", dir]) {
       expect(cloud.includes(bad), `cloud record leaked: ${bad}`).toBe(false);
     }
     expect(posts.find((p) => p.activity.activity_type === "tool.call")!.activity.tool).toMatchObject({ exit_code: 127, command_category: "script" });
-    expect(localText).toContain("github.com/Acme/Api");
+    expect(localText).toContain("code.example.com/Acme/Api");
     expect(localText).toContain("feat/billing-export");
     expect(localText).not.toContain(TOKEN);
     expect(localText).not.toContain("zz-cmd-marker");
@@ -187,7 +187,7 @@ describe("end to end: journal -> session.start and tool.call -> sinks", () => {
     const { items } = capture(env);
     const { cloud, posts } = await deliver(items, env);
     const start = posts.find((p) => p.activity.activity_type === "session.start")!.activity;
-    expect(start.session.repo).toMatchObject({ name: "github.com/Acme/Api", branch: "feat/billing-export" });
+    expect(start.session.repo).toMatchObject({ name: "code.example.com/Acme/Api", branch: "feat/billing-export" });
     expect(cloud).not.toContain(TOKEN);
     expect(cloud).not.toContain("dev:");
     expect(cloud).not.toContain("zz-cmd-marker");
@@ -197,7 +197,7 @@ describe("end to end: journal -> session.start and tool.call -> sinks", () => {
     const { items } = capture({});
     await deliver(items, {});
     const start = items.map((i) => i.activity as any).find((a) => a.activity_type === "session.start");
-    expect(start.session.repo.name).toBe("github.com/Acme/Api");
+    expect(start.session.repo.name).toBe("code.example.com/Acme/Api");
   });
 
   it("without a git work tree there is no session.repo", () => {
