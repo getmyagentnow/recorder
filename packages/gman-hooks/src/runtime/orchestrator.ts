@@ -11,7 +11,8 @@ import { resolvePaths, DEFAULT_LIMITS, cloudForwardingEnabled, type GmanPaths, t
 import { classifyTarget } from "../delivery/ingest-client";
 import { nodeNamespace } from "../ids";
 import { CaptureService } from "../capture/service";
-import { DEFAULT_SETTLEMENT_MS } from "../capture/finality";
+import { DEFAULT_SETTLEMENT_MS, type FinalityConfig } from "../capture/finality";
+import { makeRepoResolver } from "../capture/repo-info";
 import { SessionMap } from "../capture/session-map";
 import { createOtlpReceiver } from "../capture/otlp-receiver";
 import { recordTelemetryOutcome } from "../capture/receiver-outcomes";
@@ -79,6 +80,11 @@ export interface OrchestratorConfig {
   env?: NodeJS.ProcessEnv;
   /** Keep only sessions that also produced hook records (machine-wide telemetry, per-project hooks). */
   requireHookEvidence?: boolean;
+  /**
+   * cwd -> session.repo. Defaults to reading .git under the session's cwd with this
+   * install's repo key; `null` turns repository facts off.
+   */
+  repoFor?: FinalityConfig["repoFor"] | null;
 }
 
 function nodeSeed(root: string): string {
@@ -131,7 +137,13 @@ export class Orchestrator {
       this.paths.journal,
       path.join(this.paths.root, "outbox"),
       this.paths.finalityState,
-      { settlementMs: this.settlementMs, abandonmentMs: this.abandonmentMs },
+      {
+        settlementMs: this.settlementMs,
+        abandonmentMs: this.abandonmentMs,
+        ...(cfg.repoFor === null
+          ? {}
+          : { repoFor: cfg.repoFor ?? makeRepoResolver(path.dirname(this.paths.finalityState), cfg.env ?? process.env) }),
+      },
       this.sessions,
       cfg.requireHookEvidence ? { requireHookEvidence: true } : undefined,
       multi ? { sinks: multi.sinks!.map((x) => x.id), legacySink: multi.legacySink } : undefined

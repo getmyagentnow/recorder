@@ -68,6 +68,7 @@ const SANITIZE_SKIP = new Set([
   "phase",
   "provider",
   "decision", // enum accept|reject (the sibling "source" IS sanitized)
+  "command_category", // closed enum computed by classifyCommand
 ]);
 
 /**

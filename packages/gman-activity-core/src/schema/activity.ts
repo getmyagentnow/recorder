@@ -1,5 +1,6 @@
 // Canonical gman.activity.v1 envelope — framework-neutral, metadata-only.
 import { z } from "zod";
+import { COMMAND_CATEGORIES, type CommandCategory } from "../normalize/command-category";
 
 export type ExecutionStatus =
   | "success"
@@ -79,6 +80,10 @@ export interface AgentActivityV1 {
     duration_ms?: number;
     decision?: { decision: "accept" | "reject"; source: string };
     error_kind?: "tool_error" | "interrupt";
+    /** Shell tools only: the exit code, when Claude Code reported one (0-255). */
+    exit_code?: number;
+    /** Shell tools only: what kind of command ran, classified on the recording machine. */
+    command_category?: CommandCategory;
   };
   llm?: {
     model: string;
@@ -103,6 +108,8 @@ export interface AgentActivityV1 {
     session_source?: "startup" | "resume" | "clear" | "compact" | "fork" | "unknown";
     cwd_present: boolean;
     duplicates_collapsed: number;
+    /** The git repository the session started in. See RepoRef. */
+    repo?: RepoRef;
   };
   privacy: {
     stripped_fields: string[];
@@ -111,6 +118,19 @@ export interface AgentActivityV1 {
   };
   unknown_field_names?: UnknownFieldName[];
   raw_ref?: { capture_id: string; record_index: number };
+}
+
+/**
+ * The git repository and branch a session started in. `id` and `branch_id` are
+ * keyed HMACs (32 lowercase hex characters) that group sessions without naming
+ * the repository. `name` and `branch` are the plain values; they are kept for
+ * sinks on the recording machine and sent elsewhere only when the user opts in.
+ */
+export interface RepoRef {
+  id: string;
+  branch_id?: string;
+  name?: string;
+  branch?: string;
 }
 
 export interface NormalizationReport {
@@ -171,6 +191,16 @@ const unknownFieldName = z.object({
   name: z.string(),
   type: z.enum(["string", "number", "boolean", "object", "array", "null"]),
 });
+
+const HMAC_ID = /^[0-9a-f]{32}$/;
+export const repoRefSchema = z
+  .object({
+    id: z.string().regex(HMAC_ID),
+    branch_id: z.string().regex(HMAC_ID).optional(),
+    name: z.string().min(1).max(128).optional(),
+    branch: z.string().min(1).max(128).optional(),
+  })
+  .strict();
 
 export const agentActivitySchema = z
   .object({
@@ -236,6 +266,8 @@ export const agentActivitySchema = z
           .object({ decision: z.enum(["accept", "reject"]), source: z.string() })
           .optional(),
         error_kind: z.enum(["tool_error", "interrupt"]).optional(),
+        exit_code: z.number().int().min(0).max(255).optional(),
+        command_category: z.enum(COMMAND_CATEGORIES).optional(),
       })
       .optional(),
     llm: z
@@ -268,6 +300,7 @@ export const agentActivitySchema = z
           .optional(),
         cwd_present: z.boolean(),
         duplicates_collapsed: z.number().int().nonnegative(),
+        repo: repoRefSchema.optional(),
       })
       .optional(),
     privacy: z.object({

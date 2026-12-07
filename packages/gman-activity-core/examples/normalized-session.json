@@ -403,7 +403,9 @@
             "decision": {
               "decision": "accept",
               "source": "config"
-            }
+            },
+            "exit_code": 0,
+            "command_category": "other"
           },
           "privacy": {
             "stripped_fields": [
@@ -646,7 +648,9 @@
             "decision": {
               "decision": "accept",
               "source": "config"
-            }
+            },
+            "exit_code": 0,
+            "command_category": "other"
           },
           "privacy": {
             "stripped_fields": [
@@ -1377,7 +1381,8 @@
             "decision": {
               "decision": "reject",
               "source": "config"
-            }
+            },
+            "command_category": "file"
           },
           "privacy": {
             "stripped_fields": [

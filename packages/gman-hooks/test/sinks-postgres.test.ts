@@ -29,11 +29,13 @@ const activity = (id: string, type: string, extra: Record<string, unknown> = {},
   ...extra,
 });
 
+const REPO_ID = "0123456789abcdef0123456789abcdef";
+const BRANCH_ID = "fedcba9876543210fedcba9876543210";
 const SESSION = [
-  activity("ev-00000001", "session.start", { provenance: { otel: false, hook: true, normalizer_version: "0.1.0" } }, 0),
+  activity("ev-00000001", "session.start", { provenance: { otel: false, hook: true, normalizer_version: "0.1.0" }, session: { cwd_present: true, duplicates_collapsed: 0, repo: { id: REPO_ID, branch_id: BRANCH_ID } } }, 0),
   activity("ev-00000002", "llm.request", { llm: { model: "claude-haiku", input_tokens: 100, cache_read_tokens: 4000, cache_creation_tokens: 300, output_tokens: 20, cost_usd: 0.000125 } }, 1),
   activity("ev-00000003", "tool.call", { execution_status: "success", tool: { name: "Read", is_mcp: false, duration_ms: 12 }, provenance: { otel: true, hook: true, normalizer_version: "0.1.0" } }, 2),
-  activity("ev-00000004", "tool.call", { execution_status: "failure", tool: { name: "Bash", is_mcp: false, error_kind: "tool_error" }, provenance: { otel: false, hook: true, normalizer_version: "0.1.0", orphan_reason: "hook_only" } }, 3),
+  activity("ev-00000004", "tool.call", { execution_status: "failure", tool: { name: "Bash", is_mcp: false, error_kind: "tool_error", exit_code: 127, command_category: "script" }, provenance: { otel: false, hook: true, normalizer_version: "0.1.0", orphan_reason: "hook_only" } }, 3),
   activity("ev-00000005", "subagent.lifecycle", { subagent: { agent_type: "general-purpose", phase: "start" } }, 4),
   activity("ev-00000006", "llm.request", { llm: { model: "claude-haiku", input_tokens: 50, output_tokens: 5, cost_usd: 0.0000625 } }, 5),
   activity("ev-00000007", "capture.gap", { normalization_status: "unsupported" }, 6),
@@ -61,7 +63,7 @@ describe.skipIf(URLS.length === 0).each(URLS.map((u) => [describeUrl(u), u]))("P
     const sql = connect(url);
     try {
       expect(await schemaVersion(sql, schema)).toBeNull();
-      expect(await applyMigrations(sql, schema)).toEqual(["0001_activities", "0002_views", "0003_cache_tokens"]);
+      expect(await applyMigrations(sql, schema)).toEqual(["0001_activities", "0002_views", "0003_cache_tokens", "0004_exit_codes_and_repo"]);
       expect(await applyMigrations(sql, schema)).toEqual([]);
       expect(await schemaVersion(sql, schema)).toBe(REQUIRED_VERSION);
     } finally {
@@ -168,9 +170,50 @@ describe.skipIf(URLS.length === 0).each(URLS.map((u) => [describeUrl(u), u]))("P
       expect(timeline[2]).toMatchObject({ subject: "Read", status: "success" });
       const tools = await sql.unsafe(`select tool, status, from_hook, from_telemetry from "${schema}".tool_calls order by at`);
       expect(tools).toEqual([{ tool: "Read", status: "success", from_hook: true, from_telemetry: true }, { tool: "Bash", status: "failure", from_hook: true, from_telemetry: false }]);
+      // 0004: exit codes and categories on tool calls and the timeline; the session's repository.
+      const codes = await sql.unsafe(`select tool, exit_code, command_category from "${schema}".tool_calls order by at`);
+      expect(codes).toEqual([{ tool: "Read", exit_code: null, command_category: null }, { tool: "Bash", exit_code: 127, command_category: "script" }]);
+      const [bash] = await sql.unsafe(`select exit_code, command_category from "${schema}".session_timeline where event_id = 'ev-00000004'`);
+      expect(bash).toEqual({ exit_code: 127, command_category: "script" });
+      expect({ repo_id: s.repo_id, branch_id: s.branch_id, repo: s.repo, branch: s.branch, test_runs: Number(s.test_runs) })
+        .toEqual({ repo_id: REPO_ID, branch_id: BRANCH_ID, repo: null, branch: null, test_runs: 0 });
     } finally {
       await sink.close();
       await sql.end();
+    }
+  });
+
+  it("plain repository and branch names reach Postgres only with GMAN_PLAIN_REPO_NAMES=1", async () => {
+    const named = activity("ev-repo0001", "session.start", { session: { cwd_present: true, duplicates_collapsed: 0, repo: { id: REPO_ID, branch_id: BRANCH_ID, name: "github.com/acme/secret-api", branch: "feat/unreleased-thing" } } }, 0);
+    const cases: Array<[string, NodeJS.ProcessEnv, { repo: string | null; branch: string | null }]> = [
+      ["default", {}, { repo: null, branch: null }],
+      ["opted in", { GMAN_PLAIN_REPO_NAMES: "1" }, { repo: "github.com/acme/secret-api", branch: "feat/unreleased-thing" }],
+    ];
+    for (const [label, workerEnv, expected] of cases) {
+      const schema = fresh(url);
+      const sql = connect(url);
+      await applyMigrations(sql, schema);
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gman-pgr-"));
+      const sink = new PostgresSink({ id: "pg", url, schema });
+      try {
+        const outbox = new DurableOutbox(path.join(dir, "outbox"), { sinks: ["pg"] });
+        outbox.enqueue(item(named), 0);
+        const w = new DeliveryWorker({ outbox: outbox.forSink("pg"), sink, rand: () => 0.5, stateFile: path.join(dir, "w.json"), env: workerEnv });
+        await w.pump(0);
+        expect(w.pendingCount(), label).toBe(0);
+        const [row] = await sql.unsafe(`select activity::text as t from "${schema}".activities`);
+        const [s] = await sql.unsafe(`select repo_id, repo, branch from "${schema}".sessions`);
+        expect({ repo: s.repo, branch: s.branch }, label).toEqual(expected);
+        expect(s.repo_id, label).toBe(REPO_ID);
+        if (expected.repo === null) {
+          expect(row.t, label).not.toContain("secret-api");
+          expect(row.t, label).not.toContain("unreleased");
+        }
+      } finally {
+        await sink.close();
+        await sql.end();
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     }
   });
 

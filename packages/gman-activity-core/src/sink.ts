@@ -49,6 +49,12 @@ export interface ActivitySink {
   readonly id: string;
   /** Most records the sink takes in one deliver() call. Default 1. */
   readonly maxBatch?: number;
+  /**
+   * True only for a sink that writes to the recording machine itself. Every other
+   * sink receives records without plain repository and branch names unless the
+   * user opts in (see withoutPlainRepoNames).
+   */
+  readonly local?: boolean;
   deliver(batch: readonly ActivityEnvelope[]): Promise<SinkResult[]>;
   health(): Promise<SinkHealth>;
 }

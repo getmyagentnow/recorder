@@ -16,7 +16,7 @@
 // intrinsic record identity (kind:capture_id:record_index), and re-finalizing
 // yields the same deterministic event_id which the emitted set suppresses.
 
-import { ingestCapture, normalizeAll, classifyObservedEvent, isIntentionalZeroOutput, recordIdentity, toolCorrelationId } from "@gman-ai/activity-core";
+import { ingestCapture, normalizeAll, classifyObservedEvent, isIntentionalZeroOutput, recordIdentity, toolCorrelationId, type RepoRef } from "@gman-ai/activity-core";
 import { classifyResponseCorrelation } from "./response-correlation";
 import type { CaptureSourceKind, DeliveryItem, JournalRecord } from "../types";
 
@@ -71,6 +71,11 @@ export interface FinalityConfig {
    * build or an approval wait must stay open. Default set by callers (48h).
    */
   abandonmentMs: number;
+  /**
+   * The git repository a session started in, from its SessionStart cwd. Runs on the
+   * daemon when the session.start activity is finalized; attaches session.repo.
+   */
+  repoFor?: (cwd: string) => RepoRef | undefined;
 }
 
 export interface FinalityMetrics {
@@ -421,6 +426,10 @@ export class FinalityEngine {
         const eid = (activity as any).event_id as string;
         if (this.emitted.has(eid)) continue;
         this.emitted.add(eid);
+        if (activity.activity_type === "session.start" && activity.session && this.cfg.repoFor) {
+          const repo = this.repoForSession(records, session.source.source_session_id);
+          if (repo) activity.session.repo = repo;
+        }
         out.push({
           event_id: eid,
           session_id: session.source.source_session_id,
@@ -431,6 +440,20 @@ export class FinalityEngine {
       }
     }
     return out;
+  }
+
+  /** session.repo from the first SessionStart hook in the bucket that carries a cwd. Never throws. */
+  private repoForSession(records: any[], session: string): RepoRef | undefined {
+    try {
+      for (const r of records) {
+        if (r.kind !== "hook" || r.event_name !== "SessionStart" || r.payload?.session_id !== session) continue;
+        const cwd = r.payload?.cwd;
+        if (typeof cwd === "string" && cwd.length > 0) return this.cfg.repoFor!(cwd);
+      }
+    } catch {
+      /* repository facts are optional */
+    }
+    return undefined;
   }
 
   /** True iff a hook record for this provider session has been journaled. */

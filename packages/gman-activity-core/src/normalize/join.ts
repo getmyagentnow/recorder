@@ -11,6 +11,8 @@ import type { AgentActivityV1, OrphanReason } from "../schema/activity";
 import { NORMALIZER_VERSION } from "../schema/activity";
 import { toolCallId } from "./identity";
 import { mcpInfo, strippedFrom, toolTarget, unknownFieldNames, containsSecret } from "./privacy";
+import { classifyCommand, type CommandCategory } from "./command-category";
+import { exitCodeFromFailure, exitCodeFromSuccess, SHELL_TOOLS } from "./exit-code";
 
 export interface ToolGroup {
   tool_use_id: string;
@@ -137,6 +139,13 @@ const HOOK_TOOL_CONSUMED = new Set([
   "permission_mode",
 ]);
 
+/** Category of a shell tool call's command; undefined for other tools or a missing command. */
+function shellCategory(toolName: string, toolInput: unknown): CommandCategory | undefined {
+  if (!SHELL_TOOLS.has(toolName) || toolInput === null || typeof toolInput !== "object") return undefined;
+  const cmd = (toolInput as Record<string, unknown>).command;
+  return typeof cmd === "string" && cmd.trim().length > 0 ? classifyCommand(cmd) : undefined;
+}
+
 export interface ToolCallResult {
   activity: AgentActivityV1;
   redactedValues: number;
@@ -170,15 +179,15 @@ export function assembleToolCall(
     const cwd = r.payload["cwd"];
     const name = str(r.payload.tool_name) ?? "";
     const t = toolTarget(name, r.payload.tool_input, cwd);
-    return [name, t.target ?? "", inputBytesOf(r.payload.tool_input)].join("␟");
+    return [name, t.target ?? "", inputBytesOf(r.payload.tool_input), shellCategory(name, r.payload.tool_input) ?? ""].join("␟");
   });
   if (preSel.conflicting) conflictFields.push("tool_input");
   const postSel = selectRecord(g.hookPost, (r) =>
-    [String(num(r.payload.duration_ms) ?? ""), str(r.payload.tool_name) ?? ""].join("␟")
+    [String(num(r.payload.duration_ms) ?? ""), str(r.payload.tool_name) ?? "", String(exitCodeFromSuccess(r.payload) ?? "")].join("␟")
   );
   if (postSel.conflicting) conflictFields.push("hook_duration_ms");
   const failSel = selectRecord(g.hookPostFailure, (r) =>
-    [String(r.payload.is_interrupt === true), String(num(r.payload.duration_ms) ?? "")].join("␟")
+    [String(r.payload.is_interrupt === true), String(num(r.payload.duration_ms) ?? ""), String(exitCodeFromFailure(r.payload) ?? "")].join("␟")
   );
   if (failSel.conflicting) conflictFields.push("is_interrupt");
   const decSel = selectRecord(g.otelDecision, (r) =>
@@ -291,6 +300,20 @@ export function assembleToolCall(
       : ("tool_error" as const)
     : undefined;
 
+  // Shell tools: exit code from the hook that reported the outcome, category from the
+  // command text (pre hook first; the post hooks repeat tool_input). Only the integer and
+  // the enum are emitted.
+  let exitCode: number | undefined;
+  let category: CommandCategory | undefined;
+  if (SHELL_TOOLS.has(toolName)) {
+    if (hookPostFailure && !hookPost) exitCode = exitCodeFromFailure(hookPostFailure.payload);
+    else if (hookPost && !hookPostFailure) exitCode = exitCodeFromSuccess(hookPost.payload);
+    // Telemetry wins on status; an exit code that contradicts it is not reported.
+    if (execution !== "success" && execution !== "failure") exitCode = undefined;
+    if (execution === "failure" && exitCode === 0) exitCode = undefined;
+    category = shellCategory(toolName, (hookPre ?? hookPost ?? hookPostFailure)?.payload.tool_input);
+  }
+
   const dedupedConflicts = [...new Set(conflictFields)].sort();
 
   const activity: AgentActivityV1 = {
@@ -347,6 +370,8 @@ export function assembleToolCall(
           }
         : {}),
       ...(errorKind ? { error_kind: errorKind } : {}),
+      ...(exitCode !== undefined ? { exit_code: exitCode } : {}),
+      ...(category !== undefined ? { command_category: category } : {}),
     },
     privacy: {
       stripped_fields: [...strippedSet].sort(),

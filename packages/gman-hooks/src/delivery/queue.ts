@@ -5,7 +5,8 @@
 import fs from "fs";
 import path from "path";
 import type { OutboxPort } from "./outbox";
-import type { ActivitySink, SinkResult } from "@gman-ai/activity-core";
+import { withoutPlainRepoNames, type ActivitySink, type SinkResult } from "@gman-ai/activity-core";
+import { plainRepoNamesEnabled } from "../config";
 import type { Fetcher, IngestTarget } from "./ingest-client";
 import { backoffMs } from "./response-policy";
 import { GatewaySink } from "./sinks/gateway-sink";
@@ -106,11 +107,14 @@ export class DeliveryWorker {
     // Honor backoff after the first pass.
     const due = this.cfg.outbox.pending().filter((e) => fresh || nowMs >= e.nextAttemptMs);
     const size = Math.max(1, Math.min(Math.floor(this.sink.maxBatch ?? 1), 1000));
+    // Plain repository/branch names reach only sinks on this machine, unless the user opted in.
+    const plain = this.sink.local === true || plainRepoNamesEnabled(this.cfg.env ?? process.env);
+    const outbound = (a: unknown): unknown => (plain ? a : withoutPlainRepoNames(a));
     for (let i = 0; i < due.length && !this.counters.paused; i += size) {
       const chunk = due.slice(i, i + size);
       let results: SinkResult[] = [];
       try {
-        results = await this.sink.deliver(chunk.map((e) => ({ event_id: e.id, session_id: e.item.session_id, activity: e.item.activity })));
+        results = await this.sink.deliver(chunk.map((e) => ({ event_id: e.id, session_id: e.item.session_id, activity: outbound(e.item.activity) })));
       } catch {
         results = [];
       }
