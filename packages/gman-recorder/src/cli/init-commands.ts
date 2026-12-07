@@ -7,9 +7,10 @@ import type { CliContext } from "./dispatch.ts";
 import type { Plan } from "./parse.ts";
 import { RECORDER_VERSION } from "./version.ts";
 import { runInit, runInitUninstall, autostartMarker, InitError } from "../init/init.ts";
-import { initChecks, renderChecks, receiverGapsPath } from "../init/doctor.ts";
+import { initChecks, renderChecks, receiverGapsPath, scopeCheck } from "../init/doctor.ts";
 import { detectClaudeCode, userSettingsPath } from "../init/claude-config.ts";
 import { listSessions, loadActivities, summarize, writeView, openInBrowser } from "../init/viewer.ts";
+import { buildReceipt, renderReceipt, renderMarkdown, ANSI, PLAIN } from "../init/receipt.ts";
 import { readManifest } from "../runtime/manifest.ts";
 import { lstatSafe } from "../runtime/secure-io.ts";
 import { withWriterLock } from "../runtime/lock.ts";
@@ -74,7 +75,7 @@ export async function cmdInit(plan: Plan, ctx: CliContext): Promise<number> {
   io.out(target.kind === "external" ? `  data       sent to ${target.id}` : `  data       stays on this machine (${tilde(path.join(ctx.L.root, "sessions"), ctx.env)})`);
   io.out("");
   if (target.kind === "external") io.out(`Next: start Claude Code${r.project ? " in this project" : ""}, then run \`${inv} status\` for the link to your session.`);
-  else io.out(`Next: start Claude Code${r.project ? " in this project" : ""}, then run \`${inv} open\` to see the session.`);
+  else io.out(`Next: start Claude Code${r.project ? " in this project" : ""}, then run \`${inv} last\` to see what it did.`);
   return EXIT.OK;
 }
 
@@ -125,12 +126,27 @@ export async function cmdInitUninstall(plan: Plan, ctx: CliContext): Promise<num
   return EXIT.OK;
 }
 
-export function cmdInitDoctor(ctx: CliContext, extra: (line: string) => void): number {
+/**
+ * `doctor` for installs made by `gman init`: plain checks, a fix under each problem.
+ * `details` holds the low-level state lines, printed only with --verbose.
+ */
+export function cmdInitDoctor(ctx: CliContext, opts: { verbose: boolean; details: string[] }): number {
   const m = readManifest(ctx.L.manifestPath);
   if (!m?.init) return EXIT.OK;
-  ctx.io.out(`  scope:      ${m.init.scope}${m.init.projects.length ? ` (${m.init.projects.join(", ")})` : ""}`);
-  extra("");
-  const failed = renderChecks(initChecks(ctx.L, m.init, ctx.env, invocation(ctx.env)), ctx.io);
+  const inv = invocation(ctx.env);
+  const io = ctx.io;
+  io.out(`GMAN recorder ${RECORDER_VERSION}`);
+  io.out("");
+  const home = ctx.env.HOME;
+  const short = (s: string) => (home && home.length > 1 ? s.split(home + "/").join("~/") : s);
+  const failed = renderChecks([...initChecks(ctx.L, m.init, ctx.env, inv), scopeCheck(m.init)], io, { verbose: opts.verbose, short });
+  io.out("");
+  if (failed) io.out(failed === 1 ? "1 problem. The fix is under it." : `${failed} problems. The fix is under each one.`);
+  if (opts.verbose) {
+    io.out("Details");
+    for (const l of opts.details) io.out(l);
+    io.out(`  claude:     ${detectClaudeCode(ctx.env) ?? "not found on PATH"}`);
+  } else io.out(`Details:  ${inv} doctor --verbose`);
   return failed ? EXIT.ERROR : EXIT.OK;
 }
 
@@ -208,6 +224,35 @@ export async function cmdOpen(plan: Plan, ctx: CliContext): Promise<number> {
   ctx.io.out(`session ${sum.session_id}: ${sum.activities} activities, ${sum.tool_calls} tool calls (${sum.tool_failures} failed), ${sum.llm_requests} model calls`);
   ctx.io.out(`view:    ${html}`);
   if (!plan.noOpen && !openInBrowser(html, ctx.env)) ctx.io.out("(open that file in a browser)");
+  return EXIT.OK;
+}
+
+/** The receipt for the newest session on this machine. */
+export function cmdLast(plan: Plan, ctx: CliContext, now = Date.now()): number {
+  const inv = invocation(ctx.env);
+  const latest = listSessions(ctx.L)[0];
+  if (!latest) {
+    let target: TargetConfig | null = null;
+    try {
+      target = readDeliveryTarget(ctx.L);
+    } catch {
+      /* fall through */
+    }
+    if (plan.json) ctx.io.out(JSON.stringify({ session: null }));
+    else if (target?.kind === "external") ctx.io.out(`Sessions from this machine go to ${target.id}. The cockpit link is in:  ${inv} status`);
+    else {
+      ctx.io.out("No sessions yet on this machine.");
+      ctx.io.out("Use Claude Code in a project where you ran init, then run this again.");
+    }
+    return EXIT.ERROR;
+  }
+  const r = buildReceipt(latest.id, loadActivities(latest.file), now);
+  if (plan.json) {
+    ctx.io.out(JSON.stringify(r));
+    return EXIT.OK;
+  }
+  const lines = plan.md ? renderMarkdown(r) : renderReceipt(r, inv, ctx.io.color ? ANSI : PLAIN, now);
+  for (const l of lines) ctx.io.out(l);
   return EXIT.OK;
 }
 

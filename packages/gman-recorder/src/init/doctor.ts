@@ -22,11 +22,27 @@ import { listSessions } from "./viewer.ts";
 import { sinkRows, sinkFix } from "../delivery/sinks-status.ts";
 
 export interface Check {
-  status: "ok" | "warn" | "fail";
+  /** "info" rows state a setting; they are never a problem. */
+  status: "ok" | "warn" | "fail" | "info";
+  /** Stable identity of the check (tests and scripts key on it). */
   label: string;
+  /** What the row is called on screen, when it differs from the label's default name. */
+  name?: string;
   detail: string;
   fix?: string;
+  /** Shown only with --verbose while it passes. */
+  quiet?: boolean;
 }
+
+/** On-screen names, in plain words. Labels stay as the checks' identities. */
+const NAMES: Record<string, string> = {
+  telemetry: "telemetry settings",
+  gaps: "downtime",
+  journal: "local storage",
+  "last event": "last record",
+  "telemetry in": "Claude Code telemetry",
+  "telemetry retried": "telemetry resent",
+};
 
 export const receiverGapsPath = (L: GmanLayout) => path.join(L.stateDir, "receiver-gaps.jsonl");
 
@@ -58,7 +74,7 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
   const launcher = stableLauncherPath(L);
 
   // Node the hooks name first.
-  if (fs.existsSync(init.node_path)) out.push({ status: "ok", label: "node", detail: init.node_path });
+  if (fs.existsSync(init.node_path)) out.push({ status: "ok", label: "node", detail: init.node_path, quiet: true });
   else out.push({ status: "warn", label: "node", detail: `${init.node_path} no longer exists; hooks fall back to \`node\` on PATH`, fix: `${inv} init (re-records the current Node)` });
 
   // Hooks present and current.
@@ -74,7 +90,7 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
     }
     const missing = want.filter(([e, c]) => !(have.get(e) ?? []).includes(c)).map(([e]) => e);
     const where = hf.project ?? "user settings";
-    if (!missing.length) out.push({ status: "ok", label: "hooks", detail: `${LOCKED_HOOK_EVENTS.length}/${LOCKED_HOOK_EVENTS.length} in ${hf.path}` });
+    if (!missing.length) out.push({ status: "ok", label: "hooks", detail: `all ${LOCKED_HOOK_EVENTS.length} in ${hf.path}` });
     else out.push({ status: "fail", label: "hooks", detail: `${missing.length} missing or outdated in ${hf.path} (${missing.join(", ")})`, fix: hf.project ? `cd ${shq(where)} && ${inv} init` : `${inv} init --user` });
   }
 
@@ -99,7 +115,7 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
       expected = null;
     }
     const wrong = expected ? Object.entries(expected).filter(([k, v]) => doc?.env?.[k] !== v).map(([k]) => k) : ["(receiver config unreadable)"];
-    if (!wrong.length) out.push({ status: "ok", label: "telemetry", detail: `logs → 127.0.0.1:${port} (set in ${userFile.path})` });
+    if (!wrong.length) out.push({ status: "ok", label: "telemetry", detail: `Claude Code sends its logs to the recorder on 127.0.0.1:${port} (set in ${userFile.path})`, quiet: true });
     else out.push({ status: "fail", label: "telemetry", detail: `${wrong.join(", ")} missing or changed in ${userFile.path}`, fix: `${inv} init` });
     const conflicts = findOtelConflicts({ env, userSettingsText: null, managed, ownedKeys: new Set() });
     if (conflicts.length) out.push({ status: "fail", label: "telemetry", detail: `also set elsewhere and those take precedence: ${conflicts.map((c) => `${c.key} (${c.where})`).join(", ")}`, fix: "unset those variables in your shell, or ask your admin about the managed settings; then start a new Claude Code session" });
@@ -139,11 +155,11 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
   // Capture storage.
   if (!captureRootSafe(L)) out.push({ status: "fail", label: "journal", detail: `${L.root} is missing or has unsafe ownership/permissions`, fix: `chmod 700 ${shq(L.root)}` });
   const jm = mtime(path.join(L.root, "journal", "records.log"));
-  out.push(jm ? { status: "ok", label: "last event", detail: `${iso(jm)} (${ago(jm)})` } : { status: "warn", label: "last event", detail: "nothing recorded yet; start Claude Code in an enrolled project" });
+  out.push(jm ? { status: "ok", label: "last event", detail: `${ago(jm)} (${iso(jm)})` } : { status: "warn", label: "last event", detail: "nothing yet; use Claude Code in an enrolled project" });
   const traffic = readTraffic(L);
   const lastOtlp = mtime(path.join(L.stateDir, "traffic.json"));
   if (init.otel.state === "user-settings") {
-    if (traffic.watermark > 0 && lastOtlp) out.push({ status: "ok", label: "telemetry in", detail: `last received ${iso(lastOtlp)} (${ago(lastOtlp)})` });
+    if (traffic.watermark > 0 && lastOtlp) out.push({ status: "ok", label: "telemetry in", detail: `arriving, last ${ago(lastOtlp)}` });
     else if (jm && d.state !== "running") out.push({ status: "warn", label: "telemetry in", detail: "none received yet; telemetry can't arrive while the recorder is down (see recorder above)" });
     else if (jm) out.push({ status: "warn", label: "telemetry in", detail: "hooks have recorded events but no telemetry has arrived yet", fix: "start a new Claude Code session (telemetry settings are read when a session starts), then check again" });
   }
@@ -184,13 +200,14 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
     out.push({ status: "fail", label: "delivery", detail: `paused (${worker.pausedReason ?? "unknown"}); recorded activity is kept and waits`, fix: worker.pausedReason?.startsWith("credential_rejected") ? `${inv} auth login (enroll a valid key), then ${inv} delivery resume` : `${inv} delivery resume` });
   } else if (target.kind === "local" || target.kind === "loopback") {
     const n = listSessions(L).length;
-    out.push({ status: "ok", label: "delivery", detail: `local only: ${n} session file(s) in ${path.join(L.root, "sessions")}${worker?.delivered ? `, ${worker.delivered} activities written` : ""}` });
+    out.push({ status: "ok", label: "delivery", name: "sessions", detail: `${n} on this machine, in ${path.join(L.root, "sessions")}` });
+    out.push({ status: "info", label: "cloud", detail: "off" });
   } else {
     const cred = resolveCredential(L, env);
     const fwd = resolveForwarding(L, env);
     if (!fwd.enabled) out.push({ status: "fail", label: "delivery", detail: `cloud target ${target.id} configured but forwarding consent is off`, fix: `${inv} forwarding enable` });
     else if (!cred.present || !cred.valid) out.push({ status: "fail", label: "delivery", detail: "cloud target configured but no valid API key is enrolled", fix: `${inv} auth login (create a key at https://getmyagentnow.com/cockpit/dev/keys)` });
-    else out.push({ status: "ok", label: "delivery", detail: `cloud ${target.id}${worker?.lastSuccessMs ? `, last success ${ago(worker.lastSuccessMs)}` : ", nothing delivered yet"}` });
+    else out.push({ status: "ok", label: "delivery", name: "cloud", detail: `on, ${target.id}${worker?.lastSuccessMs ? `, last delivery ${ago(worker.lastSuccessMs)}` : ", nothing sent yet"}` });
   }
   if (!fs.existsSync(autostartMarker(L))) out.push({ status: "warn", label: "autostart", detail: "the recorder won't start itself from hooks", fix: `${inv} init` });
   return out;
@@ -200,13 +217,23 @@ function shq(s: string): string {
   return /^[A-Za-z0-9_./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
-export function renderChecks(checks: Check[], io: { out: (s: string) => void }): boolean {
-  const mark = { ok: "ok  ", warn: "warn", fail: "FAIL" } as const;
+/** Print the checks, one row each, with the fix under every problem. Returns how many failed. */
+export function renderChecks(checks: Check[], io: { out: (s: string) => void }, opts: { verbose?: boolean; short?: (s: string) => string } = {}): number {
+  const short = opts.short ?? ((s: string) => s);
+  const mark = { ok: "ok  ", warn: "warn", fail: "FAIL", info: "    " } as const;
+  const W = 22;
   for (const c of checks) {
-    io.out(`  ${mark[c.status]}  ${c.label.padEnd(12)} ${c.detail}`);
-    if (c.fix && c.status !== "ok") io.out(`        ${"".padEnd(12)} fix: ${c.fix}`);
+    if (c.quiet && c.status === "ok" && !opts.verbose) continue;
+    io.out(`  ${mark[c.status]}  ${(c.name ?? NAMES[c.label] ?? c.label).padEnd(W)} ${short(c.detail)}`);
+    if (c.fix && c.status !== "ok" && c.status !== "info") io.out(`        ${"".padEnd(W)} fix: ${c.fix}`);
   }
-  return checks.some((c) => c.status === "fail");
+  return checks.filter((c) => c.status === "fail").length;
+}
+
+/** Which projects this install records. */
+export function scopeCheck(init: InitRecord): Check {
+  if (init.scope === "user") return { status: "info", label: "scope", detail: "every project (hooks in your user settings)" };
+  return { status: "info", label: "scope", detail: init.projects.length === 1 ? `this project only (${init.projects[0]})` : `${init.projects.length} projects: ${init.projects.join(", ")}` };
 }
 
 const LOST_WHY: Record<string, string> = {

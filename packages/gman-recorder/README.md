@@ -10,7 +10,7 @@ welcome as issues.
 
 1. In your project: `npx -y @gman-ai/recorder init`
 2. Use Claude Code there as usual.
-3. See the session: `npx @gman-ai/recorder open`
+3. See what it did: `npx @gman-ai/recorder last`
 
 That's it. No account is needed; by default everything stays on your machine under `~/.gman`.
 
@@ -51,8 +51,9 @@ that is already right.
 | Command | What it does |
 | --- | --- |
 | `gman init [--user] [--no-otel]` | Set up this project (`--user`: all projects; `--no-otel`: hooks only). |
+| `gman last [--md \| --json]` | The latest session in your terminal: what failed, what changed, model calls and cost. `--md` prints a note for a PR description. |
 | `gman open [session]` | Write a session to a single HTML file and open it. |
-| `gman doctor` | Check hooks, telemetry, the recorder and delivery. Prints a fix for each problem. |
+| `gman doctor [--verbose]` | Check hooks, telemetry, the recorder and delivery. Prints a fix for each problem and exits 1 if anything fails. |
 | `gman status` | One-screen summary. |
 | `gman sinks list \| add \| remove \| migrate` | Where records go: local files, GMAN cloud, your own Postgres, several at once. |
 | `gman uninstall [--all] [--purge]` | Remove GMAN from this project (`--all`: everywhere). Files you haven't edited since go back byte-for-byte; otherwise only GMAN's entries are removed. When the recorder itself goes, raw hook and telemetry payloads are deleted; recorded sessions are kept unless you add `--purge`. |

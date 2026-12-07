@@ -34,7 +34,7 @@ import { ENVELOPE_VERSION_SPOKEN, HEALTH_SCHEMA } from "../health/report.ts";
 import { probeGateway, recordVerdicts, readVerdict, type CompatKey, type Coordinate } from "../health/compat.ts";
 import { readInstallationId } from "../health/identity.ts";
 import { readManifest } from "../runtime/manifest.ts";
-import { cmdInit, cmdInitUninstall, cmdInitDoctor, cmdOpen, cmdDeliveryTarget, cmdDeliveryResume, cmdDeliveryStatus, maybeAutostart, idleWatch, invocation, InitError } from "./init-commands.ts";
+import { cmdInit, cmdInitUninstall, cmdInitDoctor, cmdOpen, cmdLast, cmdDeliveryTarget, cmdDeliveryResume, cmdDeliveryStatus, maybeAutostart, idleWatch, invocation, InitError } from "./init-commands.ts";
 import { cmdSinksAdd, cmdSinksRemove, cmdSinksList, cmdSinksTest, cmdSinksMigrate, cmdSinksSql } from "./sinks-commands.ts";
 import { SinksConfigError, readSinksConfig } from "../delivery/sinks-config.ts";
 import { classifyPgError } from "../../../gman-hooks/src/delivery/sinks/postgres-sink.ts";
@@ -48,6 +48,7 @@ export interface CliIO {
   stdin?: string; // populated by the entrypoint only for the auth-login --stdin plan
   stdinStream?: Readable; // populated by the entrypoint only for the hook plan (piped capture payload)
   isStdinTTY?: boolean; // the real tty fact, preserved through normalization
+  color?: boolean; // stdout is a terminal and NO_COLOR is unset
   promptSecret?: (label: string) => Promise<string>; // set by the entrypoint only on a real TTY
   confirm?: (question: string) => Promise<boolean>; // set by the entrypoint only on a real TTY
 }
@@ -119,6 +120,8 @@ export async function execute(plan: Plan, ctx: CliContext): Promise<number> {
         return await cmdInit(plan, ctx);
       case "open":
         return await cmdOpen(plan, ctx);
+      case "last":
+        return cmdLast(plan, ctx);
       case "delivery-target":
         return await cmdDeliveryTarget(plan, ctx);
       case "delivery-resume":
@@ -711,8 +714,18 @@ function identityLine(ctx: CliContext): string {
 }
 
 async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
-  const io = ctx.io;
-  io.out("gman doctor");
+  // Installs made by `gman init` get plain checks; the state lines below become
+  // the --verbose details. Older installs keep the full listing.
+  let hasInit = false;
+  try {
+    hasInit = !!readManifest(ctx.L.manifestPath)?.init;
+  } catch {
+    /* reported below as install state */
+  }
+  const plain = hasInit && installationState(ctx.L) !== "corrupt";
+  const details: string[] = [];
+  const io = { out: plain ? (l: string) => void details.push(l) : (l: string) => ctx.io.out(l) };
+  if (!plain) io.out("gman doctor");
   const a = ctx.registry.default();
   io.out(`  adapter:    ${a.id}/${a.observedVersion} (${a.activityContract}, iface v${a.interfaceVersion})`);
   try {
@@ -757,9 +770,11 @@ async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
       target = readDeliveryTarget(ctx.L);
     } catch (e) {
       io.out(`  probe:      target config unsafe (${e instanceof Error ? e.message : e})`);
-      return inst === "corrupt" ? EXIT.RUNTIME : EXIT.OK;
+      if (!plain) return inst === "corrupt" ? EXIT.RUNTIME : EXIT.OK;
     }
-    if (target.kind !== "external") {
+    if (!target) {
+      /* reported above */
+    } else if (target.kind !== "external") {
       io.out("  probe:      skipped (local-only target)");
     } else {
       const d = resolveRecorderDelivery(ctx.L, ctx.env);
@@ -785,13 +800,7 @@ async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
   for (const line of compatLines(ctx)) io.out(line);
   if (inst === "corrupt") return EXIT.RUNTIME;
   // Installs made by `gman init`: end-to-end checks, each with its fix.
-  let hasInit = false;
-  try {
-    hasInit = !!readManifest(ctx.L.manifestPath)?.init;
-  } catch {
-    /* reported above as install state */
-  }
-  if (hasInit) return cmdInitDoctor(ctx, (l) => io.out(l));
+  if (plain) return cmdInitDoctor(ctx, { verbose: !!plan.verbose || !!plan.probe, details });
   return EXIT.OK;
 }
 
@@ -805,9 +814,10 @@ function printHelp(io: CliIO): void {
     "usage: gman <command>",
     "",
     "  init [--user] [--no-otel] [--cloud]          set up capture for Claude Code in this project",
+    "  last [--md | --json]                         what the latest session did: failures, changes, cost",
     "  open [<session>] [--from <sink>] [--json]    view a recorded session in the browser",
     "  status [--json]                              what's being captured and where it goes",
-    "  doctor [--probe]                             check everything; prints a fix for each problem",
+    "  doctor [--verbose] [--probe]                 check everything; prints a fix for each problem",
     "  uninstall [--all] [--purge]                  remove capture from this project (--all: everywhere)",
     "",
     "  sinks list | add <type> <name> | remove | test | migrate | sql   where records go (files, cloud, your Postgres)",
