@@ -133,9 +133,10 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
         run: npm publish --provenance --access public "$PWD/release/$FILE"
 
+      # A new package or version can take several minutes to appear (0.1.0 took about 3), so wait up to 10.
       - name: npm serves the same bytes
         run: |
-          for i in $(seq 1 12); do
+          for i in $(seq 1 60); do
             got="$(npm view "@gman-ai/recorder@$VERSION" dist.integrity 2>/dev/null || true)"
             if [ "$got" = "$INTEGRITY" ]; then echo "npm has @gman-ai/recorder@$VERSION, $got"; exit 0; fi
             sleep 10
