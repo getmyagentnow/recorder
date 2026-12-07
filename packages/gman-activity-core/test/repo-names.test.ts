@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { agentActivitySchema, hasPlainRepoNames, withoutPlainRepoNames } from "../src";
+import { agentActivitySchema, withoutPlainRepoNames } from "../src";
+import { hasPlainRepoNames } from "../src/repo-names";
 import { normalizeFullSession as normalizeFullSessionFixture } from "./helpers";
 
 const ID = "0123456789abcdef0123456789abcdef";

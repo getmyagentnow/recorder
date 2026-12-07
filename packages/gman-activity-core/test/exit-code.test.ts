@@ -2,7 +2,8 @@
 // Claude Code 2.1.337 sends (field names and the "Exit code <n>" first line were
 // read from a captured session; values are synthetic).
 import { describe, expect, it } from "vitest";
-import { exitCodeFromFailure, exitCodeFromSuccess, normalize, type SourceRecord } from "../src";
+import { normalize, type SourceRecord } from "../src";
+import { exitCodeFromFailure, exitCodeFromSuccess } from "../src/normalize/exit-code";
 
 const S = "22222222-2222-4222-9222-222222222222";
 
@@ -115,6 +116,30 @@ describe("tool.call records", () => {
     ]);
     const a = d.activities.find((x) => x.correlation.tool_use_id === "d1")!;
     expect(a.normalization_status).toBe("partial");
-    expect(a.provenance.conflict_fields).toContain("is_interrupt");
+    expect(a.provenance.conflict_fields).toEqual(["exit_code"]);
+  });
+
+  it("keeps the exit code only when it is the status of the categorized command", () => {
+    let i = 0;
+    const call = (id: string, command: string, post: Record<string, unknown>) => [
+      hook(i++, { hook_event_name: "PreToolUse", tool_name: "Bash", tool_use_id: id, tool_input: { command } }),
+      hook(i++, { tool_name: "Bash", tool_use_id: id, duration_ms: 5, ...post }),
+    ];
+    const ok = { hook_event_name: "PostToolUse", tool_response: { stdout: "", stderr: "", interrupted: false } };
+    const failed = (n: number) => ({ hook_event_name: "PostToolUseFailure", error: `Exit code ${n}`, is_interrupt: false });
+    const n = normalize([
+      ...call("p1", "npm test 2>&1 | tail -20", ok),
+      ...call("p2", "cd app && npm test", failed(1)),
+      ...call("p3", "npm test && echo done", failed(1)),
+      ...call("p4", "npm test; echo done", ok),
+      ...call("p5", "git commit -F - <<'EOF'\nnpm test\nEOF", failed(1)),
+    ]);
+    const tool = (id: string) => n.activities.find((x) => x.correlation.tool_use_id === id)!.tool!;
+    expect(tool("p1")).toMatchObject({ command_category: "test" });
+    expect(tool("p1").exit_code).toBeUndefined();
+    expect(tool("p2")).toMatchObject({ command_category: "test", exit_code: 1 });
+    expect(tool("p3").exit_code).toBeUndefined();
+    expect(tool("p4").exit_code).toBeUndefined();
+    expect(tool("p5")).toMatchObject({ command_category: "git", exit_code: 1 });
   });
 });
