@@ -3,7 +3,7 @@
 // (double-assign throws) and covers every source-record kind, quarantine, and folded duplicate
 // spans, plus the legacy-counter equalities.
 import { describe, expect, it } from "vitest";
-import { normalizeAll, DispositionLedger, classifyObservedEvent, type SourceRecord } from "../src";
+import { normalizeAll, DispositionLedger, classifyObservedEvent, isIntentionalZeroOutput, CLIENT_OPERATIONAL_EVENTS, type SourceRecord } from "../src";
 
 describe("DispositionLedger (one-time assignment)", () => {
   it("assigns each identity once; assignedCount and dispositionSum track", () => {
@@ -95,5 +95,47 @@ describe("conservation over every admitted record kind", () => {
     expect(fam(hook("PreToolUse", {}))).toBe("tool_evidence");
     expect(fam(hook("WeirdHook", {}))).toBe("unknown");
     expect(fam(quarantineRec())).toBe("quarantine");
+  });
+});
+
+// Claude Code 2.1.337 sends client housekeeping events (plugins, managed settings, local
+// retention, surveys). They say nothing about the agent's work, so they are operational: no
+// activity and no capture.gap, but still counted in the disposition sum.
+describe("client operational events", () => {
+  const names = ["plugin_loaded", "plugin_installed", "managed_settings_resolved", "retention_sweep", "feedback_survey", "hook_plugin_metrics"];
+
+  it("the set is exactly the reviewed list", () => {
+    expect([...CLIENT_OPERATIONAL_EVENTS].sort()).toEqual([...names].sort());
+  });
+
+  it("classify as client_operational with intentional zero output", () => {
+    for (const n of names) {
+      const c = classifyObservedEvent(log(n, {}));
+      expect(c).toEqual({ family: "client_operational", zeroOutputPolicy: "intentional" });
+      expect(isIntentionalZeroOutput(c.family)).toBe(true);
+    }
+  });
+
+  it("produce no activities and are counted as operational", () => {
+    const recs: SourceRecord[] = [
+      log("user_prompt", { "prompt.id": "p9" }),
+      ...names.map((n) => log(n, {})),
+      log("plugin_loaded", {}),
+    ];
+    const s = normalizeAll(recs).sessions[0];
+    const types = s.activities.map((a: any) => a.activity_type);
+    expect(types).toEqual(["prompt.submit"]);
+    expect(s.report.dispositions.operational).toBe(names.length + 1);
+    expect(s.report.unsupported_events).toBe(0);
+    expect(s.report.records_received).toBe(recs.length);
+  });
+
+  it("behavioral events we don't map yet still surface as unsupported", () => {
+    for (const n of ["api_error", "api_retries_exhausted", "api_refusal", "compaction", "permission_mode_changed", "safety_event", "internal_error", "skill_activated", "auth"]) {
+      expect(classifyObservedEvent(log(n, {})).family).toBe("unknown");
+    }
+    const s = normalizeAll([log("api_error", {}), log("compaction", {})]).sessions[0];
+    expect(s.report.unsupported_events).toBe(2);
+    expect(s.activities.filter((a: any) => a.activity_type === "capture.gap")).toHaveLength(2);
   });
 });

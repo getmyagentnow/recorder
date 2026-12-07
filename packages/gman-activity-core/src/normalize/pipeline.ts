@@ -320,7 +320,7 @@ function normalizeOneSession(
         emitUnsupportedOtel(r, name);
         continue;
       }
-      if (family === "mcp_connection") {
+      if (family === "mcp_connection" || family === "client_operational") {
         ledger.assign(idn, "operational"); // known infrastructure event; no behavioral rail activity
         continue;
       }

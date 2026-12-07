@@ -20,6 +20,7 @@ export type EventFamily =
   | "subagent"
   | "session"
   | "mcp_connection"
+  | "client_operational"
   | "hook_meta"
   | "quarantine"
   | "unknown";
@@ -28,6 +29,22 @@ export type ZeroOutputPolicy = "intentional" | "none";
 
 /** Otel-log event names that are known instrumentation meta (intentionally zero-output). */
 export const HOOK_META_EVENTS = new Set(["hook_registered", "hook_execution_start", "hook_execution_complete"]);
+
+/**
+ * Otel-log events about the Claude Code client itself (plugins, managed settings, local
+ * retention, surveys), not about what the agent did. Routed like mcp_server_connection:
+ * disposition `operational`, no activity, still counted. Behavioral events we don't map yet
+ * (api_error, compaction, permission_mode_changed, ...) are deliberately absent so they keep
+ * surfacing as gaps.
+ */
+export const CLIENT_OPERATIONAL_EVENTS = new Set([
+  "plugin_loaded",
+  "plugin_installed",
+  "managed_settings_resolved",
+  "retention_sweep",
+  "feedback_survey",
+  "hook_plugin_metrics",
+]);
 
 const OTEL_LOG_FAMILY: Record<string, EventFamily> = {
   api_request: "llm_request",
@@ -49,6 +66,7 @@ export function classifyObservedEvent(rec: SourceRecord): { family: EventFamily;
   if (rec.kind === "otel-log") {
     const name = String((rec as any).event_name ?? "");
     if (HOOK_META_EVENTS.has(name)) return { family: "hook_meta", zeroOutputPolicy: "intentional" };
+    if (CLIENT_OPERATIONAL_EVENTS.has(name)) return { family: "client_operational", zeroOutputPolicy: "intentional" };
     const fam = OTEL_LOG_FAMILY[name];
     if (fam === "mcp_connection") return { family: fam, zeroOutputPolicy: "intentional" };
     return { family: fam ?? "unknown", zeroOutputPolicy: "none" };
@@ -63,7 +81,7 @@ export function classifyObservedEvent(rec: SourceRecord): { family: EventFamily;
 
 /** Family recognition used by the finality engine to spot intentionally-zero-output records by name. */
 export function isIntentionalZeroOutput(family: EventFamily): boolean {
-  return family === "hook_meta" || family === "mcp_connection";
+  return family === "hook_meta" || family === "mcp_connection" || family === "client_operational";
 }
 
 /**
