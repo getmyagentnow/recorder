@@ -81,8 +81,12 @@ jobs:
           echo "file=$(node -p "require('$RUNNER_TEMP/release/tarball.json').file")" >> "$GITHUB_OUTPUT"
           echo "integrity=$(node -p "require('$RUNNER_TEMP/release/tarball.json').integrity")" >> "$GITHUB_OUTPUT"
 
+      # Same npm version and the same path form as the publish job, so the dry run exercises the real command.
+      # npm 11 reads a bare relative path like release/x.tgz as a GitHub user/repo shorthand: always pass an
+      # absolute path.
       - name: npm publish --dry-run
-        run: npm publish --dry-run --access public "$RUNNER_TEMP/release/${{ steps.pack.outputs.file }}"
+        working-directory: ${{ runner.temp }}
+        run: npx -y npm@11.21.3 publish --dry-run --access public "$PWD/release/${{ steps.pack.outputs.file }}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -127,7 +131,7 @@ jobs:
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
-        run: npm publish --provenance --access public "release/$FILE"
+        run: npm publish --provenance --access public "$PWD/release/$FILE"
 
       - name: npm serves the same bytes
         run: |
