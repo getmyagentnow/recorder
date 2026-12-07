@@ -12,6 +12,8 @@ import { ensureLayout, type GmanLayout } from "../runtime/paths.ts";
 import { defaultRegistry } from "../adapter/registry.ts";
 import { dispatch, EXIT, type CliContext, type CliIO } from "./dispatch.ts";
 import { capturePaths } from "../delivery/bridge.ts";
+import { setDeliveryTarget } from "../delivery/state.ts";
+import { writeSinksConfig } from "../delivery/sinks-config.ts";
 import { login } from "../auth/credentials.ts";
 
 let passed = 0;
@@ -157,6 +159,38 @@ export const run = async () => {
       // The entry carries identifiers and a link — no state, no verdict, no
       // "recorded"/"delivered"/"visible" claim of any kind.
       assert.deepStrictEqual(Object.keys(j.sessions[0]).sort(), ["claude_session_id", "cockpit_url", "gman_session_id"]);
+    });
+
+    await check("local-only delivery prints no cockpit link (nothing was uploaded); the viewer hint instead", async () => {
+      const L = freshEnv();
+      setDeliveryTarget(L, { kind: "local" });
+      writeSessionMap(L, { "claude-abc": GMAN_A });
+      const j = makeCtx(L);
+      await dispatch(["status", "--json"], j.ctx);
+      assert.strictEqual(JSON.parse(j.out[0]).sessions[0].cockpit_url, null);
+      const h = makeCtx(L);
+      await dispatch(["status"], h.ctx);
+      assert.ok(!h.all().includes("cockpit:"), h.all());
+      assert.ok(h.out.some((l) => /^view: +.* open \(sessions stay on this machine\)$/.test(l)), h.all());
+    });
+
+    await check("local target plus a gateway sink keeps the cockpit link", async () => {
+      const L = freshEnv();
+      setDeliveryTarget(L, { kind: "local" });
+      writeSinksConfig(L, { version: 1, sinks: [{ id: "local", type: "file" }, { id: "cloud", type: "gateway" }] });
+      writeSessionMap(L, { "claude-abc": GMAN_A });
+      const t = makeCtx(L);
+      await dispatch(["status", "--json"], t.ctx);
+      assert.strictEqual(JSON.parse(t.out[0]).sessions[0].cockpit_url, `https://getmyagentnow.com/cockpit/dev/sessions/${GMAN_A}`);
+    });
+
+    await check("a cloud target keeps the cockpit link", async () => {
+      const L = freshEnv();
+      setDeliveryTarget(L, { kind: "external", id: "https://api.getmyagentnow.com" });
+      writeSessionMap(L, { "claude-abc": GMAN_A });
+      const t = makeCtx(L);
+      await dispatch(["status"], t.ctx);
+      assert.ok(t.out.some((l) => l === `cockpit:  https://getmyagentnow.com/cockpit/dev/sessions/${GMAN_A}`), t.all());
     });
 
     console.log(`\nsession-status: ${passed} checks passed`);

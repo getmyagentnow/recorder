@@ -34,7 +34,7 @@ import { ensureInstallationIdentity } from "../health/identity.ts";
 import { readDeliveryTarget, setDeliveryTarget } from "../delivery/state.ts";
 import { resolveInterpreter } from "../runtime/node-interpreter.ts";
 import { isIgnored, isTracked } from "../settings/preflight.ts";
-import { userSettingsPath, managedSettingsPaths, findOtelConflicts, readIfExists, type OtelConflict } from "./claude-config.ts";
+import { userSettingsPath, collectManagedSources, findOtelConflicts, type ManagedSource, type OtelConflict } from "./claude-config.ts";
 
 export class InitError extends Error {
   constructor(message: string) {
@@ -292,7 +292,7 @@ export interface InitInput {
   start?: boolean;
   selfTest?: (dir: string) => void;
   /** Test seams. */
-  __managedPaths?: string[];
+  __managedSources?: ManagedSource[];
   __failBeforeCommit?: boolean;
 }
 
@@ -349,15 +349,9 @@ export async function runInit(input: InitInput): Promise<InitResult> {
 
     // ---- telemetry ownership ----
     const ownedUserKeys = new Set(Object.keys(m0?.init?.files.find((f) => f.path === userFile)?.env ?? {}));
-    const managedTexts = (input.__managedPaths ?? managedSettingsPaths()).map((p) => {
-      try {
-        return readIfExists(p);
-      } catch {
-        return null;
-      }
-    });
+    const managed: ManagedSource[] = input.__managedSources ?? collectManagedSources({ env });
     const userPrior = readTarget(userFile);
-    const conflicts = input.otel ? findOtelConflicts({ env, userSettingsText: userPrior ? userPrior.bytes.toString("utf8") : null, managedTexts, ownedKeys: ownedUserKeys }) : [];
+    const conflicts = input.otel ? findOtelConflicts({ env, userSettingsText: userPrior ? userPrior.bytes.toString("utf8") : null, managed, ownedKeys: ownedUserKeys }) : [];
     const otel: InitRecord["otel"] = !input.otel
       ? { state: "skipped", reason: "disabled with --no-otel" }
       : conflicts.length

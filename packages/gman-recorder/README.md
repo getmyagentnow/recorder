@@ -29,13 +29,19 @@ listed in CHANGELOG.md.
   your local settings file rather than the shared `.claude/settings.json`, which `init` never touches. If git
   doesn't ignore the local file in your repository, `init` says so.
 - **Your user settings, `~/.claude/settings.json`:** seven `env` entries that send Claude Code's own telemetry
-  (logs only) to a receiver on `127.0.0.1`. Claude Code only accepts telemetry settings from user or managed
-  settings, not from a project, so telemetry from your other projects reaches the receiver too. It produces no
-  records: GMAN keeps telemetry only for sessions in projects you ran `init` in, and the raw payloads are deleted
-  with the rest of the journal.
-  If telemetry is already configured (in your shell, user settings or by your organization), `init` leaves it
-  alone and captures from hooks only.
+  (logs only) to a receiver on `127.0.0.1`. One of them is a random secret the receiver checks, so only Claude Code
+  on this machine can send to it; it isn't an account credential, and `uninstall` removes it. Claude Code only
+  accepts telemetry settings from user or managed settings, not from a project, so telemetry from your other
+  projects reaches the receiver too. It produces no records: GMAN keeps telemetry only for sessions in projects you
+  ran `init` in, and the raw payloads are deleted with the rest of the journal. To leave your user settings alone,
+  use `init --no-otel`: tool calls are still recorded from hooks, but model calls, tokens and cost are not.
+  If telemetry is already configured (in your shell, your user settings, or by your organization through managed
+  settings, a `managed-settings.d` file, a macOS profile or server-pushed settings), `init` leaves it alone and
+  captures from hooks only.
 - **`~/.gman`:** the recorder itself, which starts when a hook first needs it and stops after an hour idle.
+
+The recorder makes no model calls of its own, so it adds nothing to your Claude usage. It only reads what Claude
+Code already reports.
 
 Every edit keeps your formatting and is backed up first. Run `init` again at any time; it changes nothing
 that is already right.

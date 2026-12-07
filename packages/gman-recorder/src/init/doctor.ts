@@ -17,7 +17,7 @@ import { readDeliveryTarget } from "../delivery/state.ts";
 import { resolveCredential } from "../auth/credentials.ts";
 import { resolveForwarding } from "../consent/forwarding.ts";
 import { captureRootSafe } from "../delivery/bridge.ts";
-import { findOtelConflicts, managedSettingsPaths, readIfExists } from "./claude-config.ts";
+import { findOtelConflicts, collectManagedSources, readIfExists, type ManagedSource } from "./claude-config.ts";
 import { listSessions } from "./viewer.ts";
 import { sinkRows, sinkFix } from "../delivery/sinks-status.ts";
 
@@ -53,7 +53,7 @@ const ago = (ms: number) => {
 };
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 
-export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessEnv, inv: string, managedPaths: string[] = managedSettingsPaths()): Check[] {
+export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessEnv, inv: string, managed: ManagedSource[] = collectManagedSources({ env })): Check[] {
   const out: Check[] = [];
   const launcher = stableLauncherPath(L);
 
@@ -101,7 +101,7 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
     const wrong = expected ? Object.entries(expected).filter(([k, v]) => doc?.env?.[k] !== v).map(([k]) => k) : ["(receiver config unreadable)"];
     if (!wrong.length) out.push({ status: "ok", label: "telemetry", detail: `logs → 127.0.0.1:${port} (set in ${userFile.path})` });
     else out.push({ status: "fail", label: "telemetry", detail: `${wrong.join(", ")} missing or changed in ${userFile.path}`, fix: `${inv} init` });
-    const conflicts = findOtelConflicts({ env, userSettingsText: null, managedTexts: managedPaths.map((p) => readIfExists(p)), ownedKeys: new Set() });
+    const conflicts = findOtelConflicts({ env, userSettingsText: null, managed, ownedKeys: new Set() });
     if (conflicts.length) out.push({ status: "fail", label: "telemetry", detail: `also set elsewhere and those take precedence: ${conflicts.map((c) => `${c.key} (${c.where})`).join(", ")}`, fix: "unset those variables in your shell, or ask your admin about the managed settings; then start a new Claude Code session" });
   }
 
