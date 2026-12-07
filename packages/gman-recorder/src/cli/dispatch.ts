@@ -34,9 +34,9 @@ import { ENVELOPE_VERSION_SPOKEN, HEALTH_SCHEMA } from "../health/report.ts";
 import { probeGateway, recordVerdicts, readVerdict, type CompatKey, type Coordinate } from "../health/compat.ts";
 import { readInstallationId } from "../health/identity.ts";
 import { readManifest } from "../runtime/manifest.ts";
-import { cmdInit, cmdInitUninstall, cmdInitDoctor, cmdOpen, cmdDeliveryTarget, cmdDeliveryResume, cmdDeliveryStatus, maybeAutostart, idleWatch, InitError } from "./init-commands.ts";
+import { cmdInit, cmdInitUninstall, cmdInitDoctor, cmdOpen, cmdDeliveryTarget, cmdDeliveryResume, cmdDeliveryStatus, maybeAutostart, idleWatch, invocation, InitError } from "./init-commands.ts";
 import { cmdSinksAdd, cmdSinksRemove, cmdSinksList, cmdSinksTest, cmdSinksMigrate, cmdSinksSql } from "./sinks-commands.ts";
-import { SinksConfigError } from "../delivery/sinks-config.ts";
+import { SinksConfigError, readSinksConfig } from "../delivery/sinks-config.ts";
 import { classifyPgError } from "../../../gman-hooks/src/delivery/sinks/postgres-sink.ts";
 import path from "node:path";
 
@@ -609,16 +609,34 @@ function rotationLine(L: GmanLayout): string {
  * session id was seen and given a UUID. It does not claim the session was
  * captured, delivered, or is visible in the cockpit.
  */
-function readSessionMappings(ctx: CliContext): { claude_session_id: string; gman_session_id: string; cockpit_url: string }[] {
+/**
+ * Whether sessions can reach the cockpit at all. With the local-only target (the `init`
+ * default) and no gateway sink added, nothing is uploaded, so a cockpit link would be dead.
+ */
+function cockpitReachable(ctx: CliContext): boolean {
+  try {
+    if (readDeliveryTarget(ctx.L).kind !== "local") return true;
+  } catch {
+    return true; // an unreadable target is reported elsewhere; don't hide links on a guess
+  }
+  try {
+    return readSinksConfig(ctx.L)?.sinks.some((x) => x.type === "gateway") ?? false;
+  } catch {
+    return false;
+  }
+}
+
+function readSessionMappings(ctx: CliContext): { claude_session_id: string; gman_session_id: string; cockpit_url: string | null }[] {
   const base = (ctx.env.GMAN_DASHBOARD_URL || "https://getmyagentnow.com").replace(/\/+$/, "");
+  const reachable = cockpitReachable(ctx);
   try {
     const raw = fs.readFileSync(capturePaths(ctx.L).sessionMap, "utf8");
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return [];
-    const out: { claude_session_id: string; gman_session_id: string; cockpit_url: string }[] = [];
+    const out: { claude_session_id: string; gman_session_id: string; cockpit_url: string | null }[] = [];
     for (const [claude, gman] of Object.entries(parsed as Record<string, unknown>)) {
       if (typeof claude !== "string" || typeof gman !== "string" || gman.length === 0) continue;
-      out.push({ claude_session_id: claude, gman_session_id: gman, cockpit_url: `${base}/cockpit/dev/sessions/${gman}` });
+      out.push({ claude_session_id: claude, gman_session_id: gman, cockpit_url: reachable ? `${base}/cockpit/dev/sessions/${gman}` : null });
     }
     return out;
   } catch {
@@ -660,7 +678,8 @@ function cmdStatus(plan: Plan, ctx: CliContext): number {
     if (sessions.length > 0) {
       const last = sessions[sessions.length - 1];
       ctx.io.out(`session:  ${last.gman_session_id}`);
-      ctx.io.out(`cockpit:  ${last.cockpit_url}`);
+      if (last.cockpit_url) ctx.io.out(`cockpit:  ${last.cockpit_url}`);
+      else ctx.io.out(`view:     ${invocation(ctx.env)} open (sessions stay on this machine)`);
     }
   }
   return cap === "corrupt" ? EXIT.RUNTIME : EXIT.OK; // corruption is a managed-runtime error
