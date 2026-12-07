@@ -8,6 +8,7 @@ import path from "path";
 import type { GmanPaths } from "../config";
 import { DurableOutbox } from "../delivery/outbox";
 import { CaptureService } from "../capture/service";
+import { DEFAULT_SETTLEMENT_MS } from "../capture/finality";
 import { DeliveryStateController } from "../delivery/delivery-state";
 import { countRawGaps } from "../runtime/raw-mirror";
 import type { Heartbeat } from "../runtime/orchestrator";
@@ -60,7 +61,7 @@ export function assembleDoctor(paths: GmanPaths, opts: { retentionHours: number;
   const counters = readJson(paths.finalityState, { corruptRecords: 0, orphaned: 0 } as any);
 
   // Observe outbox + finality by rebuilding read-only from durable state.
-  const svc = new CaptureService(paths.journal, path.join(paths.root, "outbox"), paths.finalityState, { settlementMs: 3000, abandonmentMs: 48 * 60 * 60 * 1000 });
+  const svc = new CaptureService(paths.journal, path.join(paths.root, "outbox"), paths.finalityState, { settlementMs: DEFAULT_SETTLEMENT_MS, abandonmentMs: 48 * 60 * 60 * 1000 });
   const rebuilt = svc.rebuild();
   const oc = svc.outbox.counts();
   const fm = svc.metrics();

@@ -3,7 +3,7 @@
 // (lateRecords is a current-daemon observation; restart stability belongs to the semantic response
 // correlation, proven in finality-late-correlation.test.ts.)
 import { describe, expect, it } from "vitest";
-import { FinalityEngine } from "../src";
+import { FinalityEngine, DEFAULT_SETTLEMENT_MS } from "../src";
 import type { JournalRecord } from "../src";
 
 const S = "521ea96f-f8f1-4ed0-9967-bb781846871a";
@@ -99,4 +99,46 @@ describe("intrinsic-identity late records — within-life single-count + replay 
   // The GC + restart + offset-shift proof, and the semantic late-response classification
   // (auxiliary_joined / ambiguous / incomplete / uncheckable), run through the real journal reader
   // and CaptureService.rebuild() in test/finality-late-correlation.test.ts.
+});
+
+// Claude Code batches OTel logs (5 s by default), so a tool's otel half can trail its
+// PostToolUse hook by several seconds. Seen in a real 2.1.337 session: 3806, 4222 and 4936 ms,
+// all lost under the old 3 s window. And the last batch is flushed on exit, after SessionEnd.
+describe("late otel within the settlement window joins the tool call", () => {
+  const tool = (eng: FinalityEngine, id: string, at: number) => {
+    eng.addJournalRecord(jr("hook", { session_id: S, hook_event_name: "PreToolUse", tool_name: "Write", tool_use_id: id, tool_input: {}, cwd: "/w" }, at));
+    eng.addJournalRecord(jr("hook", { session_id: S, hook_event_name: "PostToolUse", tool_name: "Write", tool_use_id: id, tool_input: {}, duration_ms: 3, cwd: "/w" }, at + 10));
+  };
+  const otelHalf = (eng: FinalityEngine, id: string, at: number) => {
+    eng.addJournalRecord(jr("otlp-logs", otlpLog("tool_decision", { tool_use_id: id, tool_name: "Write", decision: "accept", source: "config" }), at));
+    eng.addJournalRecord(jr("otlp-logs", otlpLog("tool_result", { tool_use_id: id, tool_name: "Write", success: "true", duration_ms: "3" }), at + 1));
+  };
+  const toolRows = (out: { activity: unknown }[]) => out.map((i) => i.activity as any).filter((a) => a.activity_type === "tool.call");
+
+  it("the default window outlasts Claude Code's 5 s export interval", () => {
+    expect(DEFAULT_SETTLEMENT_MS).toBeGreaterThan(5000);
+  });
+
+  it("otel arriving 4936 ms after the hook is merged, not dropped as late", () => {
+    const eng = new FinalityEngine({ settlementMs: DEFAULT_SETTLEMENT_MS, abandonmentMs: 60000 });
+    tool(eng, "w1", 1000);
+    expect(eng.tick(1010 + 4900)).toHaveLength(0); // still settling
+    otelHalf(eng, "w1", 1010 + 4936);
+    const rows = toolRows(eng.tick(1010 + DEFAULT_SETTLEMENT_MS + 1));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].provenance).toMatchObject({ hook: true, otel: true });
+    expect(eng.metrics().lateRecords).toBe(0);
+  });
+
+  it("otel flushed after SessionEnd still joins the session's last tool call", () => {
+    const eng = new FinalityEngine({ settlementMs: DEFAULT_SETTLEMENT_MS, abandonmentMs: 60000 });
+    tool(eng, "w2", 1000);
+    eng.addJournalRecord(jr("hook", { session_id: S, hook_event_name: "SessionEnd", reason: "other" }, 1100));
+    expect(eng.tick(1200)).toHaveLength(0); // the close waits out the grace
+    otelHalf(eng, "w2", 1100 + 3000);
+    const rows = toolRows(eng.tick(1100 + DEFAULT_SETTLEMENT_MS + 1));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].provenance).toMatchObject({ hook: true, otel: true });
+    expect(eng.metrics().lateRecords).toBe(0);
+  });
 });

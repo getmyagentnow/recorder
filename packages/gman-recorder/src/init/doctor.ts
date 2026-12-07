@@ -148,6 +148,10 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
     else if (jm) out.push({ status: "warn", label: "telemetry in", detail: "hooks have recorded events but no telemetry has arrived yet", fix: "start a new Claude Code session (telemetry settings are read when a session starts), then check again" });
   }
 
+  // Telemetry that arrived after its tool call was already finalized. It is kept in the
+  // journal but not merged into the delivered record, so say so instead of hiding it.
+  out.push(...lateTelemetryChecks(L.root, d.state === "running"));
+
   // Telemetry the receiver refused for good, or told Claude Code to resend.
   out.push(...telemetryOutcomeChecks(L.root, Date.now(), inv));
 
@@ -213,6 +217,18 @@ const LOST_WHY: Record<string, string> = {
 };
 
 /** Lines for telemetry lost at the receiver (always shown) and resends asked for in the last day. */
+/**
+ * Telemetry that reached the recorder after its tool call was finalized: counted by the
+ * running daemon (heartbeat), kept in the journal, but not merged into the delivered record.
+ * The count is per recorder run, so it is only reported while that run is alive.
+ */
+export function lateTelemetryChecks(root: string, running: boolean): Check[] {
+  if (!running) return [];
+  const late = readJson(path.join(root, "heartbeat.json"))?.lateObservedByDaemon;
+  if (typeof late !== "number" || late <= 0) return [];
+  return [{ status: "warn", label: "late telemetry", detail: `${late} telemetry record(s) arrived after their tool call was finalized and were not merged into it (this recorder run); those calls show hook evidence only`, fix: "if this keeps growing, check that nothing overrides OTEL_LOGS_EXPORT_INTERVAL for Claude Code" }];
+}
+
 export function telemetryOutcomeChecks(root: string, now: number, inv = "gman"): Check[] {
   const t = readTelemetryOutcomes(root);
   const out: Check[] = [];

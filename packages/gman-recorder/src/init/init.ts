@@ -49,11 +49,16 @@ const backupDir = (L: GmanLayout) => path.join(L.stateDir, "init-backups");
 const backupName = (realPath: string, kind: "orig" | "txn") => createHash("sha256").update(`${kind}:${realPath}`).digest("hex").slice(0, 32) + ".bak";
 export const autostartMarker = (L: GmanLayout) => path.join(L.stateDir, "autostart");
 
-/** The telemetry variables GMAN owns in user settings. Logs only; metrics explicitly off. */
+/**
+ * The telemetry variables GMAN owns in user settings. Logs only; metrics explicitly off.
+ * The 1 s export interval keeps each tool's otel half well inside the recorder's settlement
+ * window (Claude Code's default is 5 s); the export goes to loopback only.
+ */
 export function otelUserEnv(port: number, secret: string): Record<string, string> {
   return {
     CLAUDE_CODE_ENABLE_TELEMETRY: "1",
     OTEL_LOGS_EXPORTER: "otlp",
+    OTEL_LOGS_EXPORT_INTERVAL: "1000",
     OTEL_METRICS_EXPORTER: "none",
     OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: "http/json",
     OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: `http://127.0.0.1:${port}/v1/logs`,

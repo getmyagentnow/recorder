@@ -71,7 +71,10 @@ describe("long-running actions preserve eventual terminal truth", () => {
     hook({ session_id: S, hook_event_name: "SessionEnd", reason: "clear" }, t0 + 10 * HOUR);
     const svc = new CaptureService(journal, outboxDir, counters, cfg);
     svc.rebuild();
-    const out = svc.settle(t0 + 10 * HOUR + 1);
+    // Closeable one settlement window after SessionEnd (Claude Code flushes its last
+    // telemetry batch on exit), never the 48h abandonment wait.
+    expect(svc.settle(t0 + 10 * HOUR + 1)).toHaveLength(0);
+    const out = svc.settle(t0 + 10 * HOUR + cfg.settlementMs);
     expect(out).toHaveLength(1); // closed → finalize (orphan)
   });
 });
