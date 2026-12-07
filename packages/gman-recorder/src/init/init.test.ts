@@ -83,7 +83,7 @@ export const run = async () => {
     fs.writeFileSync(artifact, `#!/usr/bin/env node\nif (process.argv[2] === "version") console.log(JSON.stringify({ recorder: ${JSON.stringify(RECORDER_VERSION)} }));\n`, { mode: 0o755 });
     const env = { HOME: home, PATH: process.env.PATH } as NodeJS.ProcessEnv;
     const init = (o: Partial<Parameters<typeof runInit>[0]> = {}) =>
-      runInit({ L, env, cwd: o.cwd ?? fs.realpathSync(repo), artifactPath: artifact, version: RECORDER_VERSION, scope: "project", otel: true, start: false, __managedPaths: [], ...o });
+      runInit({ L, env, cwd: o.cwd ?? fs.realpathSync(repo), artifactPath: artifact, version: RECORDER_VERSION, scope: "project", otel: true, start: false, __managedSources: [], ...o });
     return { root, home, userFile, repo: fs.realpathSync(repo), projectFile: path.join(fs.realpathSync(repo), ".claude", "settings.local.json"), L, env, init, artifact };
   };
 
@@ -170,7 +170,7 @@ export const run = async () => {
         const managed = path.join(w.root, "managed-settings.json");
         fs.writeFileSync(managed, JSON.stringify({ env: { OTEL_LOGS_EXPORTER: "otlp", OTEL_EXPORTER_OTLP_ENDPOINT: "https://corp.example" } }));
         const env = variant === "shell" ? { ...w.env, OTEL_EXPORTER_OTLP_ENDPOINT: "https://collector.example" } : w.env;
-        const r = await w.init({ env, __managedPaths: variant === "managed" ? [managed] : [] });
+        const r = await w.init({ env, __managedSources: variant === "managed" ? [{ label: "managed-settings.json", text: fs.readFileSync(managed, "utf8") }] : [] });
         assert.strictEqual(r.otel.state, "skipped", variant);
         assert.strictEqual(sha(w.userFile), u0, `${variant}: user settings untouched`);
         assert.strictEqual(gmanCount(w.projectFile), 7, `${variant}: hooks still installed`);
