@@ -28,7 +28,7 @@ listed in CHANGELOG.md.
   successfully, so they never block or fail a tool call. The hook commands name paths on your machine, so they go in
   your local settings file rather than the shared `.claude/settings.json`, which `init` never touches. If git
   doesn't ignore the local file in your repository, `init` says so.
-- **Your user settings, `~/.claude/settings.json`:** six `env` entries that send Claude Code's own telemetry
+- **Your user settings, `~/.claude/settings.json`:** seven `env` entries that send Claude Code's own telemetry
   (logs only) to a receiver on `127.0.0.1`. Claude Code only accepts telemetry settings from user or managed
   settings, not from a project, so telemetry from your other projects reaches the receiver too. It produces no
   records: GMAN keeps telemetry only for sessions in projects you ran `init` in, and the raw payloads are deleted
