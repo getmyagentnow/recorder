@@ -6,7 +6,8 @@ import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CaptureService, DeliveryWorker, DurableOutbox, GatewaySink, LocalFileSink, appendRecord } from "../src";
-import { loadRepoKey, makeRepoResolver, normalizeRemote, readGitFacts, repoRef } from "../src/capture/repo-info";
+import { loadRepoKey, makeRepoResolver, normalizeRemote, readGitFacts, repoKeyProblem, repoRef } from "../src/capture/repo-info";
+import { REPO_BRANCH_FRESH_MS } from "../src/capture/finality";
 import { FakeIngest } from "./fake-ingest";
 
 let dir: string;
@@ -114,7 +115,39 @@ describe("repoRef and the repo key", () => {
     const shared = loadRepoKey(state, { GMAN_REPO_HASH_KEY: "team-wide-secret-value" })!;
     expect(shared.equals(k1)).toBe(false);
     expect(loadRepoKey(path.join(dir, "other"), { GMAN_REPO_HASH_KEY: "team-wide-secret-value" })!.equals(shared)).toBe(true);
-    expect(loadRepoKey(state, { GMAN_REPO_HASH_KEY: "short" })!.equals(k1)).toBe(true); // too short to be a key: ignored
+    // Too short to be a key: rejected (no key, so no ids), never silently swapped for the machine key.
+    expect(loadRepoKey(state, { GMAN_REPO_HASH_KEY: "short" })).toBeUndefined();
+    expect(repoKeyProblem({ GMAN_REPO_HASH_KEY: "short" })).toBe("env_key_too_short");
+    expect(repoKeyProblem({ GMAN_REPO_HASH_KEY: "team-wide-secret-value" })).toBeUndefined();
+    expect(repoKeyProblem({})).toBeUndefined();
+    expect(makeRepoResolver(state, { GMAN_REPO_HASH_KEY: "short" })(fakeRepo(path.join(dir, "k"), { config: ORIGIN }))).toBeUndefined();
+  });
+
+  it("replaces a key file left empty or malformed (a crash between create and write, or a hand edit)", () => {
+    const state = path.join(dir, "state");
+    fs.mkdirSync(state, { recursive: true });
+    for (const content of ["", "\n", "not-hex", "ab".repeat(16)]) {
+      fs.writeFileSync(path.join(state, "repo-key"), content);
+      const k = loadRepoKey(state, {})!;
+      expect(k, JSON.stringify(content)).toHaveLength(32);
+      expect(fs.readFileSync(path.join(state, "repo-key"), "utf8").trim()).toBe(k.toString("hex"));
+      expect(fs.statSync(path.join(state, "repo-key")).mode & 0o777).toBe(0o600);
+    }
+    expect(fs.readdirSync(state).filter((f) => f.endsWith(".tmp"))).toEqual([]); // no temp files left behind
+  });
+
+  it("never overwrites a valid key, and doesn't cache a failed load", () => {
+    const state = path.join(dir, "state");
+    const k1 = loadRepoKey(state, {})!;
+    expect(loadRepoKey(state, {})!.equals(k1)).toBe(true);
+    // A state dir that can't be created yet (a file is in the way): no key, and the resolver tries again later.
+    const blocked = path.join(dir, "blocked");
+    fs.writeFileSync(blocked, "x");
+    const repo = fakeRepo(path.join(dir, "r2"), { config: ORIGIN });
+    const resolve = makeRepoResolver(path.join(blocked, "state"), {});
+    expect(resolve(repo)).toBeUndefined();
+    fs.rmSync(blocked);
+    expect(resolve(repo)?.id).toMatch(HEX32);
   });
 });
 
@@ -135,6 +168,7 @@ describe("end to end: journal -> session.start and tool.call -> sinks", () => {
       settlementMs: 1000,
       abandonmentMs: 600000,
       repoFor: makeRepoResolver(path.join(dir, "state"), workerEnv),
+      now: () => 2000, // the daemon ingests the SessionStart a second after the hook ran
     });
     svc.rebuild();
     const items = svc.settle(10_000);
@@ -200,11 +234,52 @@ describe("end to end: journal -> session.start and tool.call -> sinks", () => {
     expect(start.session.repo.name).toBe("code.example.com/Acme/Api");
   });
 
+  describe("the branch is the one at SessionStart", () => {
+    function startOnly(now: () => number) {
+      const root = fakeRepo(path.join(dir, "late"), { config: ORIGIN });
+      const journal = path.join(dir, "journal3", "records.log");
+      appendRecord(journal, NS, "hook", Buffer.from(JSON.stringify({ session_id: S, cwd: root, hook_event_name: "SessionStart", source: "startup" })), { originalBytes: 0, truncated: false, atMs: 1000 });
+      const svc = new CaptureService(journal, path.join(dir, "outbox3"), path.join(dir, "state3", "c.json"), { settlementMs: 1000, abandonmentMs: 600000, repoFor: makeRepoResolver(path.join(dir, "state3"), {}), now });
+      const repoOf = (items: Array<{ activity: unknown }>) => items.map((i) => i.activity as any).find((a) => a.activity_type === "session.start")?.session.repo;
+      return { root, svc, repoOf };
+    }
+
+    it("read when the daemon first sees SessionStart, not when the session is finalized", () => {
+      const { root, svc, repoOf } = startOnly(() => 2000);
+      svc.rebuild(); // ingest: facts read now
+      fs.writeFileSync(path.join(root, ".git", "HEAD"), "ref: refs/heads/someone-else\n"); // checkout before finalization
+      expect(repoOf(svc.settle(10_000))).toMatchObject({ name: "code.example.com/Acme/Api", branch: "feat/billing-export" });
+    });
+
+    it("kept when the work tree is gone by finalization", () => {
+      const { root, svc, repoOf } = startOnly(() => 2000);
+      svc.rebuild();
+      fs.rmSync(root, { recursive: true, force: true });
+      expect(repoOf(svc.settle(10_000))).toMatchObject({ branch: "feat/billing-export" });
+    });
+
+    it("left out, with the repository id kept, when the daemon reads it too long after SessionStart", () => {
+      const { svc, repoOf } = startOnly(() => 1000 + REPO_BRANCH_FRESH_MS + 1);
+      svc.rebuild();
+      const repo = repoOf(svc.settle(10_000));
+      expect(repo.id).toMatch(HEX32);
+      expect(repo.name).toBe("code.example.com/Acme/Api");
+      expect(repo.branch).toBeUndefined();
+      expect(repo.branch_id).toBeUndefined();
+    });
+
+    it("on time at exactly the limit", () => {
+      const { svc, repoOf } = startOnly(() => 1000 + REPO_BRANCH_FRESH_MS);
+      svc.rebuild();
+      expect(repoOf(svc.settle(10_000)).branch).toBe("feat/billing-export");
+    });
+  });
+
   it("without a git work tree there is no session.repo", () => {
     const journal = path.join(dir, "journal2", "records.log");
     fs.mkdirSync(path.join(dir, "not-a-repo"));
     appendRecord(journal, NS, "hook", Buffer.from(JSON.stringify({ session_id: S, cwd: path.join(dir, "not-a-repo"), hook_event_name: "SessionStart", source: "startup" })), { originalBytes: 0, truncated: false, atMs: 1000 });
-    const svc = new CaptureService(journal, path.join(dir, "outbox2"), path.join(dir, "state2", "c.json"), { settlementMs: 1000, abandonmentMs: 600000, repoFor: makeRepoResolver(path.join(dir, "state2"), {}) });
+    const svc = new CaptureService(journal, path.join(dir, "outbox2"), path.join(dir, "state2", "c.json"), { settlementMs: 1000, abandonmentMs: 600000, repoFor: makeRepoResolver(path.join(dir, "state2"), {}), now: () => 2000 });
     svc.rebuild();
     const start = svc.settle(10_000).map((i) => i.activity as any).find((a) => a.activity_type === "session.start");
     expect(start.session.repo).toBeUndefined();

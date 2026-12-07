@@ -85,8 +85,9 @@ Claude Code: `input_tokens` is uncached input only; `cache_read_tokens` and `cac
 `total_input_tokens` (in `gman.sessions`) is everything the model read.
 
 `exit_code` and `command_category` (in `gman.tool_calls` and `gman.session_timeline`) are set for shell commands.
-`exit_code` is null when Claude Code reported none: a command that timed out, was interrupted, or is still running in
-the background. `gman.sessions` has `test_runs`, and `repo_id` and `branch_id`: keyed ids that group sessions by
+`exit_code` is the exit status of the command `command_category` describes. It is null when Claude Code reported none
+(a command that timed out, was interrupted, or is still running in the background), and when the status belongs to a
+different command: `npm test | tail` is a test, but its status is `tail`'s. `gman.sessions` has `test_runs`, and `repo_id` and `branch_id`: keyed ids that group sessions by
 repository and branch without naming them. They are computed with a key kept on the recording machine
 (`~/.gman/state/repo-key`), so the same repository gets a different id on each machine; set the same
 `GMAN_REPO_HASH_KEY` (16 characters or more) on every machine and CI runner to group across them. `repo` and `branch`
@@ -129,7 +130,7 @@ order by failures desc;
 Sessions where code changed and no test ran:
 
 ```sql
-select s.session_id, s.repo_id, s.branch, s.first_at
+select s.session_id, s.repo_id, s.branch_id, s.first_at
 from gman.sessions s
 where s.test_runs = 0
   and exists (select 1 from gman.tool_calls t

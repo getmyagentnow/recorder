@@ -15,8 +15,6 @@ const SESSION_FILE = /^[0-9a-f-]{8,64}$/i;
 
 export class LocalFileSink implements ActivitySink {
   readonly id: string;
-  /** Writes under ~/.gman on this machine, so it keeps plain repository and branch names. */
-  readonly local = true;
   private readonly seen = new Map<string, Set<string>>();
 
   constructor(private readonly dir: string, id = "local-file") {

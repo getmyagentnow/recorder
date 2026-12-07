@@ -72,11 +72,20 @@ export interface FinalityConfig {
    */
   abandonmentMs: number;
   /**
-   * The git repository a session started in, from its SessionStart cwd. Runs on the
-   * daemon when the session.start activity is finalized; attaches session.repo.
+   * The git repository a session started in, from its SessionStart cwd. Called once per
+   * SessionStart record, when the daemon first ingests it; the result is attached to the
+   * session.start activity as session.repo.
    */
   repoFor?: (cwd: string) => RepoRef | undefined;
+  /** Clock for repoFor's freshness check. Default Date.now. */
+  now?: () => number;
 }
+
+/**
+ * Repository facts read later than this after the SessionStart hook ran may describe a
+ * later checkout, so the branch is left out (the repository id is kept).
+ */
+export const REPO_BRANCH_FRESH_MS = 2 * 60 * 1000;
 
 export interface FinalityMetrics {
   finalized: number;
@@ -211,6 +220,8 @@ export class FinalityEngine {
   private episodes = new Map<string, number>();
   /** Provider session ids that produced at least one hook record (hooks exist only in enrolled projects). */
   private hookSessions = new Set<string>();
+  /** session.repo per SessionStart journal frame (capture_id), read at first ingest; null = none. */
+  private repoByStart = new Map<string, RepoRef | null>();
 
   constructor(
     private readonly cfg: FinalityConfig,
@@ -245,6 +256,9 @@ export class FinalityEngine {
             this.episodes.set(session, (this.episodes.get(session) ?? 0) + 1);
           } else if (!this.episodes.has(session)) {
             this.episodes.set(session, 0);
+          }
+          if (this.cfg.repoFor && !this.repoByStart.has(jr.header.capture_id)) {
+            this.repoByStart.set(jr.header.capture_id, this.readRepo(inner?.cwd, jr.header.at_ms));
           }
           // fall through: SessionStart still becomes a session.start activity
         }
@@ -419,14 +433,14 @@ export class FinalityEngine {
     try {
       batch = normalizeAll(records);
     } catch {
-      return out;
+      batch = undefined;
     }
-    for (const session of batch.sessions) {
+    for (const session of batch?.sessions ?? []) {
       for (const activity of session.activities) {
         const eid = (activity as any).event_id as string;
         if (this.emitted.has(eid)) continue;
         this.emitted.add(eid);
-        if (activity.activity_type === "session.start" && activity.session && this.cfg.repoFor) {
+        if (activity.activity_type === "session.start" && activity.session) {
           const repo = this.repoForSession(records, session.source.source_session_id);
           if (repo) activity.session.repo = repo;
         }
@@ -439,19 +453,30 @@ export class FinalityEngine {
         });
       }
     }
+    for (const r of records) if (r.kind === "hook" && r.event_name === "SessionStart") this.repoByStart.delete(r.capture_id);
     return out;
   }
 
-  /** session.repo from the first SessionStart hook in the bucket that carries a cwd. Never throws. */
-  private repoForSession(records: any[], session: string): RepoRef | undefined {
+  /** Repository facts for a SessionStart's cwd, as of now; no branch when now is too long after the hook ran. */
+  private readRepo(cwd: unknown, hookAtMs: number): RepoRef | null {
+    if (typeof cwd !== "string" || cwd.length === 0) return null;
     try {
-      for (const r of records) {
-        if (r.kind !== "hook" || r.event_name !== "SessionStart" || r.payload?.session_id !== session) continue;
-        const cwd = r.payload?.cwd;
-        if (typeof cwd === "string" && cwd.length > 0) return this.cfg.repoFor!(cwd);
-      }
+      const repo = this.cfg.repoFor!(cwd);
+      if (!repo) return null;
+      if ((this.cfg.now ?? Date.now)() - hookAtMs <= REPO_BRANCH_FRESH_MS) return repo;
+      const { branch: _branch, branch_id: _branchId, ...rest } = repo;
+      return rest;
     } catch {
-      /* repository facts are optional */
+      return null; // repository facts are optional
+    }
+  }
+
+  /** session.repo read when the session's first SessionStart in this bucket was ingested. */
+  private repoForSession(records: any[], session: string): RepoRef | undefined {
+    for (const r of records) {
+      if (r.kind !== "hook" || r.event_name !== "SessionStart" || r.payload?.session_id !== session) continue;
+      const repo = this.repoByStart.get(r.capture_id);
+      if (repo) return repo;
     }
     return undefined;
   }

@@ -9,7 +9,8 @@
 //
 // The key is per machine by default (~/.gman/state/repo-key, created on first
 // use), so the same repository gets a different id on each machine. To group
-// across machines or CI runners, set the same GMAN_REPO_HASH_KEY everywhere.
+// across machines or CI runners, set the same GMAN_REPO_HASH_KEY everywhere
+// (16 characters or more; a shorter one is rejected and reported by doctor).
 
 import crypto from "crypto";
 import fs from "fs";
@@ -126,29 +127,55 @@ export function readGitFacts(cwd: string): GitFacts | undefined {
   }
 }
 
-/** Load this machine's repo key, creating it (0600) on first use. GMAN_REPO_HASH_KEY overrides. */
-export function loadRepoKey(stateDir: string, env: NodeJS.ProcessEnv = process.env): Buffer | undefined {
-  const fromEnv = env.GMAN_REPO_HASH_KEY;
-  if (typeof fromEnv === "string" && fromEnv.length >= MIN_ENV_KEY) return Buffer.from(fromEnv, "utf8");
-  const file = path.join(stateDir, "repo-key");
+/** Why no key is available. Only a key the user set and got wrong is reported; a write failure just retries. */
+export type RepoKeyProblem = "env_key_too_short";
+
+/** A GMAN_REPO_HASH_KEY that is set but too short to be a key. */
+export function repoKeyProblem(env: NodeJS.ProcessEnv): RepoKeyProblem | undefined {
+  const v = env.GMAN_REPO_HASH_KEY;
+  return typeof v === "string" && v.length > 0 && v.length < MIN_ENV_KEY ? "env_key_too_short" : undefined;
+}
+
+function readKeyFile(file: string): Buffer | undefined {
   try {
-    const existing = fs.readFileSync(file, "utf8").trim();
-    if (/^[0-9a-f]{64}$/.test(existing)) return Buffer.from(existing, "hex");
-  } catch { /* create below */ }
-  try {
-    fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
-    const key = crypto.randomBytes(32);
-    // wx: never overwrite a key another process just wrote; re-read it instead.
-    try {
-      fs.writeFileSync(file, key.toString("hex") + "\n", { mode: 0o600, flag: "wx" });
-      return key;
-    } catch {
-      const again = fs.readFileSync(file, "utf8").trim();
-      return /^[0-9a-f]{64}$/.test(again) ? Buffer.from(again, "hex") : undefined;
-    }
+    const text = fs.readFileSync(file, "utf8").trim();
+    return /^[0-9a-f]{64}$/.test(text) ? Buffer.from(text, "hex") : undefined;
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The key for repository ids: GMAN_REPO_HASH_KEY when set, else this machine's key
+ * in <stateDir>/repo-key, created on first use. The new key is written in full to a
+ * temporary file and then linked into place, so the key file is never seen half
+ * written; an empty or malformed key file (from a crash, or edited by hand) is
+ * replaced. A GMAN_REPO_HASH_KEY that is too short is rejected: no key, no ids.
+ */
+export function loadRepoKey(stateDir: string, env: NodeJS.ProcessEnv = process.env): Buffer | undefined {
+  if (repoKeyProblem(env)) return undefined;
+  const fromEnv = env.GMAN_REPO_HASH_KEY;
+  if (typeof fromEnv === "string" && fromEnv.length > 0) return Buffer.from(fromEnv, "utf8");
+  const file = path.join(stateDir, "repo-key");
+  const existing = readKeyFile(file);
+  if (existing) return existing;
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+  try {
+    fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(tmp, crypto.randomBytes(32).toString("hex") + "\n", { mode: 0o600, flag: "wx" });
+    try {
+      fs.linkSync(tmp, file); // fails if any file is there, valid or not
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      // Another process may have just created a good key; keep it. Otherwise replace the bad file.
+      if (!readKeyFile(file)) fs.renameSync(tmp, file);
+    }
+  } catch {
+    /* fall through: whatever is on disk now decides */
+  } finally {
+    try { fs.unlinkSync(tmp); } catch { /* renamed or never written */ }
+  }
+  return readKeyFile(file);
 }
 
 const mac = (key: Buffer, domain: string, value: string): string =>
@@ -170,13 +197,16 @@ export function repoRef(facts: GitFacts, key: Buffer): RepoRef {
   };
 }
 
-/** A resolver for the finality engine: cwd -> session.repo, or undefined. Loads the key lazily, once. */
+/**
+ * A resolver for the finality engine: cwd -> session.repo, or undefined. The key is
+ * loaded on first use and kept once loaded; a failed load is retried next time.
+ */
 export function makeRepoResolver(stateDir: string, env: NodeJS.ProcessEnv = process.env): (cwd: string) => RepoRef | undefined {
-  let key: Buffer | undefined | null = null;
+  let key: Buffer | undefined;
   return (cwd) => {
     const facts = readGitFacts(cwd);
     if (!facts) return undefined;
-    if (key === null) key = loadRepoKey(stateDir, env);
+    key ??= loadRepoKey(stateDir, env);
     return key ? repoRef(facts, key) : undefined;
   };
 }

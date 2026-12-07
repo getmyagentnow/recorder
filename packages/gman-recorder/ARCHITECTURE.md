@@ -60,17 +60,19 @@ says it came from both. What goes into a record is an allowlist:
 - event type, tool name, timings, status, token counts and cost, model, MCP server and subagent type;
 - for file tools (Read, Edit, Write, NotebookEdit, Glob, Grep) the target path relative to the project, or only the file
   name when it is outside the project;
-- for Bash, the exit code (from the hook payload's `Exit code <n>` line, or 0/1 from a successful result) and a
-  command category (test, typecheck, lint, build, install, git, script, file, other) classified from the command text
-  on this machine;
+- for Bash, a command category (test, typecheck, lint, build, install, git, script, file, other) classified from the
+  command text on this machine, and the exit code (from the hook payload's `Exit code <n>` line, or 0/1 from a
+  successful result) when it is the status of the command the category describes;
 - on `session.start`, the git repository and branch the session started in, read from `.git` under the session's
-  working directory (no git process): keyed HMAC-SHA256 ids, plus the plain names;
+  working directory (no git process) when the daemon first sees the SessionStart hook: keyed HMAC-SHA256 ids, plus the
+  plain names. If that is more than two minutes after the hook ran, the branch is left out;
 - nothing from prompts, command text, file contents or tool output.
 
-Plain repository and branch names go only to sinks on this machine (the local session files). The delivery worker
-removes them before any other sink, the GMAN cloud and Postgres included, unless the daemon runs with
-`GMAN_PLAIN_REPO_NAMES=1`. The ids use a per-machine key in `~/.gman/state/repo-key` (0600, created on first use);
-`GMAN_REPO_HASH_KEY` replaces it so several machines or CI runners group the same repository together. Remote URLs are
+Plain repository and branch names go only to the local session files. The delivery worker removes them before every
+other sink, the GMAN cloud and Postgres included, unless the daemon runs with `GMAN_PLAIN_REPO_NAMES=1`. The ids use a
+per-machine key in `~/.gman/state/repo-key` (0600, created on first use); `GMAN_REPO_HASH_KEY` (16 characters or more)
+replaces it so several machines or CI runners group the same repository together. A shorter one is rejected: sessions
+carry no repository ids and `doctor` fails until it is fixed. Remote URLs are
 reduced to `host/owner/repo` before anything else uses them, so credentials in a remote URL never reach a record.
 
 Strings that survive the allowlist are length-capped and redacted if they look like a secret, and each record has a

@@ -10,6 +10,7 @@ import { plainRepoNamesEnabled } from "../config";
 import type { Fetcher, IngestTarget } from "./ingest-client";
 import { backoffMs } from "./response-policy";
 import { GatewaySink } from "./sinks/gateway-sink";
+import { LocalFileSink } from "./sinks/local-file-sink";
 
 export interface WorkerCounters {
   delivered: number;
@@ -107,8 +108,9 @@ export class DeliveryWorker {
     // Honor backoff after the first pass.
     const due = this.cfg.outbox.pending().filter((e) => fresh || nowMs >= e.nextAttemptMs);
     const size = Math.max(1, Math.min(Math.floor(this.sink.maxBatch ?? 1), 1000));
-    // Plain repository/branch names reach only sinks on this machine, unless the user opted in.
-    const plain = this.sink.local === true || plainRepoNamesEnabled(this.cfg.env ?? process.env);
+    // Plain repository/branch names reach only the local session files, unless the user
+    // opted in. Decided by the sink's class, never by anything a sink says about itself.
+    const plain = this.sink instanceof LocalFileSink || plainRepoNamesEnabled(this.cfg.env ?? process.env);
     const outbound = (a: unknown): unknown => (plain ? a : withoutPlainRepoNames(a));
     for (let i = 0; i < due.length && !this.counters.paused; i += size) {
       const chunk = due.slice(i, i + size);
