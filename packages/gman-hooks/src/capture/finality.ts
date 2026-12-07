@@ -54,6 +54,14 @@ interface SubagentState {
   abandoned: boolean;
 }
 
+/**
+ * Default settlement window. Claude Code batches OTel logs (5 s by default; init sets 1 s),
+ * so a tool's otel half can land several seconds after its PostToolUse hook. The window must
+ * exceed the export interval with margin, or the otel half arrives after finalization and is
+ * lost. 3 s lost about a third of tool calls' otel evidence in a real 2.1.337 session.
+ */
+export const DEFAULT_SETTLEMENT_MS = 8000;
+
 export interface FinalityConfig {
   /** After terminal evidence, wait this long for the complementary source. */
   settlementMs: number;
@@ -219,7 +227,9 @@ export class FinalityEngine {
         if (ev === "SessionEnd" && session) {
           // Episode-scoped close — only buckets that started at/before this
           // SessionEnd close. A later resume tool (started after) stays open.
-          this.markSessionClosed(session, jr.header.at_ms);
+          // Claude Code flushes its last OTel batch on exit, after the SessionEnd hook, so the
+          // episode becomes closeable one settlement window later, not at the hook itself.
+          this.markSessionClosed(session, jr.header.at_ms, jr.header.at_ms + this.cfg.settlementMs);
           return;
         }
         if (ev === "SessionStart" && session) {
@@ -326,13 +336,14 @@ export class FinalityEngine {
    * explicit "close now" caller). Replay-safe: an unfinished earlier-episode
    * bucket finalizes; a later resume bucket never reopens.
    */
-  markSessionClosed(session: string, closeAtMs?: number): void {
+  markSessionClosed(session: string, closeAtMs?: number, closeableAtMs?: number): void {
     // Selection: only buckets that started at/before the close (closeAtMs). An
     // explicit close with no time (closeAtMs undefined) closes all open buckets.
     const threshold = closeAtMs ?? Infinity;
-    // closedByMs is the when-closeable time: the SessionEnd timestamp, or 0
-    // ("closeable immediately") for an explicit close-now call.
-    const closeableAt = closeAtMs ?? 0;
+    // closedByMs is the when-closeable time: closeableAtMs when given (SessionEnd plus
+    // the settlement grace), else the close time, or 0 ("closeable immediately") for an
+    // explicit close-now call.
+    const closeableAt = closeableAtMs ?? closeAtMs ?? 0;
     for (const b of this.buckets.values()) {
       if (b.finalized || b.session !== session) continue;
       if (b.firstSeenMs <= threshold && b.closedByMs === undefined) b.closedByMs = closeableAt;

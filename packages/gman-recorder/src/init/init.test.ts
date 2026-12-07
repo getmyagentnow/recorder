@@ -97,6 +97,7 @@ export const run = async () => {
       const user = read(w.userFile);
       assert.ok(user.startsWith(USER_ORIGINAL.slice(0, USER_ORIGINAL.indexOf('"env"'))), "everything before env is byte-identical");
       assert.match(user, /\n {8}"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": "http:\/\/127\.0\.0\.1:\d+\/v1\/logs"/, "new keys use the file's own 4-space indent");
+      assert.match(user, /"OTEL_LOGS_EXPORT_INTERVAL": "1000"/, "1 s log export keeps otel inside the settlement window");
       const doc = JSON.parse(user);
       assert.strictEqual(doc.env.FOO, "bar");
       assert.strictEqual(doc.theme, "dark");

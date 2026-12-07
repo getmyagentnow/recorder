@@ -63,7 +63,12 @@ export interface SessionSummary {
   hook_only_tool_calls: number;
   subagents: number;
   capture_gaps: number;
+  /** Uncached input tokens only, as Claude Code reports them. */
   input_tokens: number;
+  cache_read_tokens: number;
+  cache_creation_tokens: number;
+  /** Everything the model read: uncached + cache read + cache creation. */
+  total_input_tokens: number;
   output_tokens: number;
   cost_usd: number;
   first_at: string | null;
@@ -84,6 +89,9 @@ export function summarize(sessionId: string, acts: any[]): SessionSummary {
     subagents: 0,
     capture_gaps: 0,
     input_tokens: 0,
+    cache_read_tokens: 0,
+    cache_creation_tokens: 0,
+    total_input_tokens: 0,
     output_tokens: 0,
     cost_usd: 0,
     first_at: null,
@@ -96,6 +104,8 @@ export function summarize(sessionId: string, acts: any[]): SessionSummary {
     if (t === "llm.request") {
       s.llm_requests++;
       s.input_tokens += a.llm?.input_tokens ?? 0;
+      s.cache_read_tokens += a.llm?.cache_read_tokens ?? 0;
+      s.cache_creation_tokens += a.llm?.cache_creation_tokens ?? 0;
       s.output_tokens += a.llm?.output_tokens ?? 0;
       s.cost_usd += a.llm?.cost_usd ?? 0;
     }
@@ -113,6 +123,7 @@ export function summarize(sessionId: string, acts: any[]): SessionSummary {
   times.sort();
   s.first_at = times[0] ?? null;
   s.last_at = times[times.length - 1] ?? null;
+  s.total_input_tokens = s.input_tokens + s.cache_read_tokens + s.cache_creation_tokens;
   s.cost_usd = Math.round(s.cost_usd * 1e6) / 1e6;
   return s;
 }
@@ -125,7 +136,7 @@ function describe(a: any): string {
     case "tool.call":
       return [a.tool?.name, a.tool?.target ? `→ ${a.tool.target}` : "", a.tool?.mcp_server ? `(MCP ${a.tool.mcp_server})` : ""].filter(Boolean).join(" ");
     case "llm.request":
-      return `${a.llm?.model ?? "model"} · ${a.llm?.input_tokens ?? "?"} in / ${a.llm?.output_tokens ?? "?"} out`;
+      return `${a.llm?.model ?? "model"} · ${llmInput(a.llm)} in / ${a.llm?.output_tokens ?? "?"} out`;
     case "subagent.lifecycle":
       return `${a.subagent?.agent_type ?? "subagent"} ${a.subagent?.phase ?? ""}`;
     case "subagent.summary":
@@ -139,6 +150,14 @@ function describe(a: any): string {
     default:
       return "";
   }
+}
+
+/** Input as the model read it: uncached + cache read + cache creation, with the cached share. */
+function llmInput(llm: any): string {
+  if (typeof llm?.input_tokens !== "number") return "?";
+  const read = llm.cache_read_tokens ?? 0;
+  const total = llm.input_tokens + read + (llm.cache_creation_tokens ?? 0);
+  return read > 0 ? `${total} (${read} cached)` : String(total);
 }
 
 function evidence(a: any): string {
@@ -187,7 +206,7 @@ footer{margin-top:24px;color:var(--mut);font-size:12px}
 </style></head><body>
 <h1>Claude Code session</h1>
 <p class="sub mono">GMAN ${esc(sum.session_id)}${sum.provider_session_id ? " · Claude " + esc(sum.provider_session_id) : ""}<br>${esc(sum.first_at ?? "?")} → ${esc(sum.last_at ?? "?")}</p>
-<div class="stats">${stat("activities", sum.activities)}${stat("tool calls", sum.tool_calls)}${stat("failed", sum.tool_failures)}${stat("model calls", sum.llm_requests)}${stat("tokens in/out", `${sum.input_tokens}/${sum.output_tokens}`)}${stat("cost (USD)", sum.cost_usd.toFixed(4))}${stat("subagents", sum.subagents)}${stat("capture gaps", sum.capture_gaps)}</div>
+<div class="stats">${stat("activities", sum.activities)}${stat("tool calls", sum.tool_calls)}${stat("failed", sum.tool_failures)}${stat("model calls", sum.llm_requests)}${stat("tokens in/out", `${sum.total_input_tokens}/${sum.output_tokens}`)}${stat("cached input", sum.total_input_tokens ? `${Math.round((100 * sum.cache_read_tokens) / sum.total_input_tokens)}%` : "–")}${stat("cost (USD)", sum.cost_usd.toFixed(4))}${stat("subagents", sum.subagents)}${stat("capture gaps", sum.capture_gaps)}</div>
 ${gapsNote}
 <table><thead><tr><th>time (UTC)</th><th>activity</th><th>detail</th><th>status</th><th class="num">duration</th><th>evidence</th></tr></thead>
 <tbody>

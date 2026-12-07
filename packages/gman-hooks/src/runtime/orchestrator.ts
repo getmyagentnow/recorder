@@ -11,6 +11,7 @@ import { resolvePaths, DEFAULT_LIMITS, cloudForwardingEnabled, type GmanPaths, t
 import { classifyTarget } from "../delivery/ingest-client";
 import { nodeNamespace } from "../ids";
 import { CaptureService } from "../capture/service";
+import { DEFAULT_SETTLEMENT_MS } from "../capture/finality";
 import { SessionMap } from "../capture/session-map";
 import { createOtlpReceiver } from "../capture/otlp-receiver";
 import { recordTelemetryOutcome } from "../capture/receiver-outcomes";
@@ -121,7 +122,7 @@ export class Orchestrator {
     this.paths = cfg.paths ?? resolvePaths();
     this.limits = cfg.limits ?? DEFAULT_LIMITS;
     this.now = cfg.now ?? (() => Date.now());
-    this.settlementMs = cfg.settlementMs ?? 3000;
+    this.settlementMs = cfg.settlementMs ?? DEFAULT_SETTLEMENT_MS;
     this.abandonmentMs = cfg.abandonmentMs ?? 48 * 60 * 60 * 1000;
     this.nodeNs = nodeNamespace(nodeSeed(this.paths.root));
     this.sessions = new SessionMap(this.paths.sessionMap);

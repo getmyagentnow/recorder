@@ -3,7 +3,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { telemetryOutcomeChecks } from "./doctor.ts";
+import { telemetryOutcomeChecks, lateTelemetryChecks } from "./doctor.ts";
 import { recordTelemetryOutcome } from "../../../gman-hooks/src/capture/receiver-outcomes.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gman-doc-tel-"));
@@ -26,7 +26,20 @@ try {
   assert.strictEqual(lines[0].label, "telemetry lost");
   assert.match(lines[0].detail, /1 request\(s\), 2 record\(s\) refused since 1970-01-01T00:00:05Z/);
   assert.match(lines[0].detail, /single record larger than a journal frame/);
-  console.log("doctor-telemetry: 9 checks passed");
+
+  // Late telemetry: reported from the running recorder's heartbeat, never hidden.
+  assert.deepStrictEqual(lateTelemetryChecks(root, true), [], "no heartbeat: no line");
+  fs.writeFileSync(path.join(root, "heartbeat.json"), JSON.stringify({ lateObservedByDaemon: 0 }));
+  assert.deepStrictEqual(lateTelemetryChecks(root, true), [], "zero late: no line");
+  fs.writeFileSync(path.join(root, "heartbeat.json"), JSON.stringify({ lateObservedByDaemon: 6 }));
+  const late = lateTelemetryChecks(root, true);
+  assert.strictEqual(late.length, 1);
+  assert.strictEqual(late[0].status, "warn");
+  assert.strictEqual(late[0].label, "late telemetry");
+  assert.match(late[0].detail, /^6 telemetry record\(s\) arrived after their tool call was finalized/);
+  assert.match(late[0].fix!, /OTEL_LOGS_EXPORT_INTERVAL/);
+  assert.deepStrictEqual(lateTelemetryChecks(root, false), [], "a stopped recorder's count is not reported");
+  console.log("doctor-telemetry: 16 checks passed");
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

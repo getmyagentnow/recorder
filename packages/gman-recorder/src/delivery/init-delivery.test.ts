@@ -169,7 +169,7 @@ export const run = async () => {
       const acts = [
         { event_id: "a", activity_type: "session.start", execution_status: "not_applicable", occurred_at: null, observed_at: "2026-12-02T10:00:00.000Z", provenance: { hook: true, otel: false }, source: { source_session_id: "c1" } },
         { event_id: "b", activity_type: "tool.call", execution_status: "failure", observed_at: "2026-12-02T10:00:01.000Z", tool: { name: "Bash", target: "<script>alert(1)</script>", duration_ms: 12 }, provenance: { hook: true, otel: true } },
-        { event_id: "c", activity_type: "llm.request", execution_status: "success", occurred_at: "2026-12-02T10:00:02.000Z", llm: { model: "m", input_tokens: 5, output_tokens: 7, cost_usd: 0.001 }, provenance: { hook: false, otel: true } },
+        { event_id: "c", activity_type: "llm.request", execution_status: "success", occurred_at: "2026-12-02T10:00:02.000Z", llm: { model: "m", input_tokens: 5, cache_read_tokens: 900, cache_creation_tokens: 95, output_tokens: 7, cost_usd: 0.001 }, provenance: { hook: false, otel: true } },
       ];
       fs.writeFileSync(path.join(dir, `${SID}.jsonl`), acts.map((a) => JSON.stringify({ event_id: a.event_id, session_id: SID, activity: a })).join("\n") + "\n", { mode: 0o600 });
       const t = ctxFor(L);
@@ -180,7 +180,15 @@ export const run = async () => {
       assert.strictEqual(s.joined_tool_calls, 1);
       assert.strictEqual(s.llm_requests, 1);
       assert.strictEqual(s.output_tokens, 7);
+      // Cache tokens are most of what the model reads; leaving them out under-reported input ~9000x.
+      assert.strictEqual(s.input_tokens, 5);
+      assert.strictEqual(s.cache_read_tokens, 900);
+      assert.strictEqual(s.cache_creation_tokens, 95);
+      assert.strictEqual(s.total_input_tokens, 1000);
       const html = fs.readFileSync(s.html, "utf8");
+      assert.ok(html.includes("1000/7"), "the tokens stat shows total input, not uncached input");
+      assert.ok(html.includes("1000 (900 cached) in / 7 out"), "the model-call row shows total input with the cached share");
+      assert.ok(html.includes(">90%<"), "cached share of input");
       assert.ok(!html.includes("<script>alert(1)</script>") && html.includes("&lt;script&gt;"), "escaped");
       assert.ok(!/https?:\/\//.test(html.replace(/xmlns="[^"]*"/g, "")), "no external assets");
       assert.strictEqual(fs.statSync(s.html).mode & 0o777, 0o600);
