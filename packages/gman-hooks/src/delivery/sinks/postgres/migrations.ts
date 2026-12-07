@@ -104,6 +104,55 @@ select
 from ${q(s)}.activities a
 where a.activity_type = 'tool.call';`,
   },
+  {
+    version: 3,
+    name: "0003_cache_tokens",
+    sql: (s) => `-- Cache tokens are most of what the model reads; 0002 summed uncached input only.
+-- input_tokens keeps its meaning (uncached); total_input_tokens is everything the model read.
+-- Columns are appended so existing queries keep working.
+create or replace view ${q(s)}.session_timeline as
+select
+  a.session_id,
+  a.event_id,
+  coalesce(a.occurred_at, a.observed_at) as at,
+  a.sequence,
+  a.activity_type,
+  a.activity->>'execution_status' as status,
+  coalesce(a.activity->'tool'->>'name', a.activity->'llm'->>'model', a.activity->'subagent'->>'agent_type') as subject,
+  coalesce((a.activity->'tool'->>'duration_ms')::numeric, (a.activity->'llm'->>'duration_ms')::numeric, (a.activity->'subagent'->>'duration_ms')::numeric) as duration_ms,
+  (a.activity->'llm'->>'input_tokens')::numeric as input_tokens,
+  (a.activity->'llm'->>'output_tokens')::numeric as output_tokens,
+  (a.activity->'llm'->>'cost_usd')::numeric as cost_usd,
+  coalesce((a.activity->'provenance'->>'hook')::boolean, false) as from_hook,
+  coalesce((a.activity->'provenance'->>'otel')::boolean, false) as from_telemetry,
+  a.activity,
+  (a.activity->'llm'->>'cache_read_tokens')::numeric as cache_read_tokens,
+  (a.activity->'llm'->>'cache_creation_tokens')::numeric as cache_creation_tokens
+from ${q(s)}.activities a;
+
+create or replace view ${q(s)}.sessions as
+select
+  a.session_id,
+  min(a.activity->'source'->>'source_session_id') as provider_session_id,
+  count(*) as activities,
+  count(*) filter (where a.activity_type = 'llm.request') as llm_requests,
+  count(*) filter (where a.activity_type = 'tool.call') as tool_calls,
+  count(*) filter (where a.activity_type = 'tool.call' and a.activity->>'execution_status' = 'failure') as tool_failures,
+  count(*) filter (where a.activity_type = 'tool.call' and (a.activity->'provenance'->>'hook')::boolean and (a.activity->'provenance'->>'otel')::boolean) as joined_tool_calls,
+  count(*) filter (where a.activity_type = 'tool.call' and a.activity->'provenance'->>'orphan_reason' = 'hook_only') as hook_only_tool_calls,
+  count(*) filter (where a.activity_type = 'subagent.lifecycle' and a.activity->'subagent'->>'phase' = 'start') as subagents,
+  count(*) filter (where a.activity_type = 'capture.gap') as capture_gaps,
+  coalesce(sum((a.activity->'llm'->>'input_tokens')::numeric) filter (where a.activity_type = 'llm.request'), 0) as input_tokens,
+  coalesce(sum((a.activity->'llm'->>'output_tokens')::numeric) filter (where a.activity_type = 'llm.request'), 0) as output_tokens,
+  round(coalesce(sum((a.activity->'llm'->>'cost_usd')::numeric) filter (where a.activity_type = 'llm.request'), 0), 6) as cost_usd,
+  min(coalesce(a.occurred_at, a.observed_at)) as first_at,
+  max(coalesce(a.occurred_at, a.observed_at)) as last_at,
+  coalesce(sum((a.activity->'llm'->>'cache_read_tokens')::numeric) filter (where a.activity_type = 'llm.request'), 0) as cache_read_tokens,
+  coalesce(sum((a.activity->'llm'->>'cache_creation_tokens')::numeric) filter (where a.activity_type = 'llm.request'), 0) as cache_creation_tokens,
+  coalesce(sum(coalesce((a.activity->'llm'->>'input_tokens')::numeric, 0) + coalesce((a.activity->'llm'->>'cache_read_tokens')::numeric, 0) + coalesce((a.activity->'llm'->>'cache_creation_tokens')::numeric, 0)) filter (where a.activity_type = 'llm.request'), 0) as total_input_tokens
+from ${q(s)}.activities a
+group by a.session_id;`,
+  },
 ];
 
 /** The schema version this build writes against. */

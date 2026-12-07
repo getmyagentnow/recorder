@@ -78,14 +78,16 @@ Run `migrate` with an owner account, then add the sink with the `gman_writer` co
 | `sequence` | order within the session where times tie |
 | `activity` | the full record |
 
-Three views flatten the record for reading: `gman.session_timeline`, `gman.sessions` and `gman.tool_calls`.
+Three views flatten the record for reading: `gman.session_timeline`, `gman.sessions` and `gman.tool_calls`. Token columns follow
+Claude Code: `input_tokens` is uncached input only; `cache_read_tokens` and `cache_creation_tokens` are the rest, and
+`total_input_tokens` (in `gman.sessions`) is everything the model read.
 
 ## Reading a session back
 
 The latest sessions:
 
 ```sql
-select session_id, first_at, last_at, activities, tool_calls, tool_failures, llm_requests, input_tokens, output_tokens, cost_usd
+select session_id, first_at, last_at, activities, tool_calls, tool_failures, llm_requests, total_input_tokens, output_tokens, cost_usd
 from gman.sessions
 order by last_at desc
 limit 10;

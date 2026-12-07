@@ -31,7 +31,7 @@ const activity = (id: string, type: string, extra: Record<string, unknown> = {},
 
 const SESSION = [
   activity("ev-00000001", "session.start", { provenance: { otel: false, hook: true, normalizer_version: "0.1.0" } }, 0),
-  activity("ev-00000002", "llm.request", { llm: { model: "claude-haiku", input_tokens: 100, output_tokens: 20, cost_usd: 0.000125 } }, 1),
+  activity("ev-00000002", "llm.request", { llm: { model: "claude-haiku", input_tokens: 100, cache_read_tokens: 4000, cache_creation_tokens: 300, output_tokens: 20, cost_usd: 0.000125 } }, 1),
   activity("ev-00000003", "tool.call", { execution_status: "success", tool: { name: "Read", is_mcp: false, duration_ms: 12 }, provenance: { otel: true, hook: true, normalizer_version: "0.1.0" } }, 2),
   activity("ev-00000004", "tool.call", { execution_status: "failure", tool: { name: "Bash", is_mcp: false, error_kind: "tool_error" }, provenance: { otel: false, hook: true, normalizer_version: "0.1.0", orphan_reason: "hook_only" } }, 3),
   activity("ev-00000005", "subagent.lifecycle", { subagent: { agent_type: "general-purpose", phase: "start" } }, 4),
@@ -61,7 +61,7 @@ describe.skipIf(URLS.length === 0).each(URLS.map((u) => [describeUrl(u), u]))("P
     const sql = connect(url);
     try {
       expect(await schemaVersion(sql, schema)).toBeNull();
-      expect(await applyMigrations(sql, schema)).toEqual(["0001_activities", "0002_views"]);
+      expect(await applyMigrations(sql, schema)).toEqual(["0001_activities", "0002_views", "0003_cache_tokens"]);
       expect(await applyMigrations(sql, schema)).toEqual([]);
       expect(await schemaVersion(sql, schema)).toBe(REQUIRED_VERSION);
     } finally {
@@ -158,6 +158,11 @@ describe.skipIf(URLS.length === 0).each(URLS.map((u) => [describeUrl(u), u]))("P
         input_tokens: Number(s.input_tokens), output_tokens: Number(s.output_tokens), cost_usd: Number(s.cost_usd), provider_session_id: s.provider_session_id,
       }).toEqual({ activities: 7, llm_requests: 2, tool_calls: 2, tool_failures: 1, joined_tool_calls: 1, hook_only_tool_calls: 1, subagents: 1, capture_gaps: 1, input_tokens: 150, output_tokens: 25, cost_usd: 0.000188, provider_session_id: "src-1" });
       expect(new Date(s.first_at).getTime()).toBe(t0);
+      // 0003: cache tokens, and total input = uncached + cache read + cache creation.
+      expect({ cache_read_tokens: Number(s.cache_read_tokens), cache_creation_tokens: Number(s.cache_creation_tokens), total_input_tokens: Number(s.total_input_tokens) })
+        .toEqual({ cache_read_tokens: 4000, cache_creation_tokens: 300, total_input_tokens: 4450 });
+      const [llm] = await sql.unsafe(`select input_tokens, cache_read_tokens, cache_creation_tokens from "${schema}".session_timeline where event_id = 'ev-00000002'`);
+      expect([Number(llm.input_tokens), Number(llm.cache_read_tokens), Number(llm.cache_creation_tokens)]).toEqual([100, 4000, 300]);
       const timeline = await sql.unsafe(`select activity_type, subject, status from "${schema}".session_timeline where session_id = $1 order by at nulls last, sequence`, [SID]);
       expect(timeline.map((r: any) => r.activity_type)).toEqual(SESSION.map((a) => a.activity_type));
       expect(timeline[2]).toMatchObject({ subject: "Read", status: "success" });
