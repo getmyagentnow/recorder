@@ -24,9 +24,9 @@ import { sinkRows, sinkFix } from "../delivery/sinks-status.ts";
 export interface Check {
   /** "info" rows state a setting; they are never a problem. */
   status: "ok" | "warn" | "fail" | "info";
-  /** Stable identity of the check (tests and scripts key on it). */
+  /** Stable identity of the check. */
   label: string;
-  /** What the row is called on screen, when it differs from the label's default name. */
+  /** What the row is called on screen, when that differs from the label. */
   name?: string;
   detail: string;
   fix?: string;
@@ -34,15 +34,6 @@ export interface Check {
   quiet?: boolean;
 }
 
-/** On-screen names, in plain words. Labels stay as the checks' identities. */
-const NAMES: Record<string, string> = {
-  telemetry: "telemetry settings",
-  gaps: "downtime",
-  journal: "local storage",
-  "last event": "last record",
-  "telemetry in": "Claude Code telemetry",
-  "telemetry retried": "telemetry resent",
-};
 
 export const receiverGapsPath = (L: GmanLayout) => path.join(L.stateDir, "receiver-gaps.jsonl");
 
@@ -97,9 +88,9 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
   // Telemetry configuration.
   const userFile = init.files.find((f) => Object.keys(f.env).length);
   if (init.otel.state === "skipped") {
-    out.push({ status: "warn", label: "telemetry", detail: `not configured by GMAN: ${init.otel.reason}. Tool calls are still captured from hooks; model, token and cost data are not` });
+    out.push({ status: "warn", label: "telemetry", name: "telemetry settings", detail: `not configured by GMAN: ${init.otel.reason}. Tool calls are still captured from hooks; model, token and cost data are not` });
   } else if (!userFile) {
-    out.push({ status: "fail", label: "telemetry", detail: "the install record has no telemetry settings", fix: `${inv} init` });
+    out.push({ status: "fail", label: "telemetry", name: "telemetry settings", detail: "the install record has no telemetry settings", fix: `${inv} init` });
   } else {
     let doc: any = {};
     try {
@@ -115,10 +106,10 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
       expected = null;
     }
     const wrong = expected ? Object.entries(expected).filter(([k, v]) => doc?.env?.[k] !== v).map(([k]) => k) : ["(receiver config unreadable)"];
-    if (!wrong.length) out.push({ status: "ok", label: "telemetry", detail: `Claude Code sends its logs to the recorder on 127.0.0.1:${port} (set in ${userFile.path})`, quiet: true });
-    else out.push({ status: "fail", label: "telemetry", detail: `${wrong.join(", ")} missing or changed in ${userFile.path}`, fix: `${inv} init` });
+    if (!wrong.length) out.push({ status: "ok", label: "telemetry", name: "telemetry settings", detail: `Claude Code sends its logs to the recorder on 127.0.0.1:${port} (set in ${userFile.path})`, quiet: true });
+    else out.push({ status: "fail", label: "telemetry", name: "telemetry settings", detail: `${wrong.join(", ")} missing or changed in ${userFile.path}`, fix: `${inv} init` });
     const conflicts = findOtelConflicts({ env, userSettingsText: null, managed, ownedKeys: new Set() });
-    if (conflicts.length) out.push({ status: "fail", label: "telemetry", detail: `also set elsewhere and those take precedence: ${conflicts.map((c) => `${c.key} (${c.where})`).join(", ")}`, fix: "unset those variables in your shell, or ask your admin about the managed settings; then start a new Claude Code session" });
+    if (conflicts.length) out.push({ status: "fail", label: "telemetry", name: "telemetry settings", detail: `also set elsewhere and those take precedence: ${conflicts.map((c) => `${c.key} (${c.where})`).join(", ")}`, fix: "unset those variables in your shell, or ask your admin about the managed settings; then start a new Claude Code session" });
   }
 
   // Proxies: Claude Code may route its telemetry export through HTTPS_PROXY.
@@ -146,22 +137,22 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
       const start = starts.reduce((a, b) => (b.ms < a.ms ? b : a));
       const lastSeen = Math.max(...recent.map((g) => g.at_ms));
       const until = startedMs != null && startedMs >= lastSeen ? `and ${iso(startedMs)} (restart)` : "and now (still down)";
-      out.push({ status: d.state === "running" ? "warn" : "fail", label: "gaps", detail: `the recorder was down while Claude Code was running, at some point between ${iso(start.ms)} (${start.what}) ${until}; ${recent.length} restart attempt(s). Telemetry from that window was not captured, hook records were`, ...(d.state === "running" ? {} : { fix: `${inv} start` }) });
+      out.push({ status: d.state === "running" ? "warn" : "fail", label: "gaps", name: "downtime", detail: `the recorder was down while Claude Code was running, at some point between ${iso(start.ms)} (${start.what}) ${until}; ${recent.length} restart attempt(s). Telemetry from that window was not captured, hook records were`, ...(d.state === "running" ? {} : { fix: `${inv} start` }) });
     }
   } catch {
     /* no gaps recorded */
   }
 
   // Capture storage.
-  if (!captureRootSafe(L)) out.push({ status: "fail", label: "journal", detail: `${L.root} is missing or has unsafe ownership/permissions`, fix: `chmod 700 ${shq(L.root)}` });
+  if (!captureRootSafe(L)) out.push({ status: "fail", label: "journal", name: "local storage", detail: `${L.root} is missing or has unsafe ownership/permissions`, fix: `chmod 700 ${shq(L.root)}` });
   const jm = mtime(path.join(L.root, "journal", "records.log"));
-  out.push(jm ? { status: "ok", label: "last event", detail: `${ago(jm)} (${iso(jm)})` } : { status: "warn", label: "last event", detail: "nothing yet; use Claude Code in an enrolled project" });
+  out.push(jm ? { status: "ok", label: "last event", name: "last record", detail: `${ago(jm)} (${iso(jm)})` } : { status: "warn", label: "last event", name: "last record", detail: "nothing yet; use Claude Code in an enrolled project" });
   const traffic = readTraffic(L);
   const lastOtlp = mtime(path.join(L.stateDir, "traffic.json"));
   if (init.otel.state === "user-settings") {
-    if (traffic.watermark > 0 && lastOtlp) out.push({ status: "ok", label: "telemetry in", detail: `arriving, last ${ago(lastOtlp)}` });
-    else if (jm && d.state !== "running") out.push({ status: "warn", label: "telemetry in", detail: "none received yet; telemetry can't arrive while the recorder is down (see recorder above)" });
-    else if (jm) out.push({ status: "warn", label: "telemetry in", detail: "hooks have recorded events but no telemetry has arrived yet", fix: "start a new Claude Code session (telemetry settings are read when a session starts), then check again" });
+    if (traffic.watermark > 0 && lastOtlp) out.push({ status: "ok", label: "telemetry in", name: "Claude Code telemetry", detail: `arriving, last ${ago(lastOtlp)}` });
+    else if (jm && d.state !== "running") out.push({ status: "warn", label: "telemetry in", name: "Claude Code telemetry", detail: "none received yet; telemetry can't arrive while the recorder is down (see recorder above)" });
+    else if (jm) out.push({ status: "warn", label: "telemetry in", name: "Claude Code telemetry", detail: "hooks have recorded events but no telemetry has arrived yet", fix: "start a new Claude Code session (telemetry settings are read when a session starts), then check again" });
   }
 
   // Telemetry that arrived after its tool call was already finalized. It is kept in the
@@ -200,8 +191,7 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
     out.push({ status: "fail", label: "delivery", detail: `paused (${worker.pausedReason ?? "unknown"}); recorded activity is kept and waits`, fix: worker.pausedReason?.startsWith("credential_rejected") ? `${inv} auth login (enroll a valid key), then ${inv} delivery resume` : `${inv} delivery resume` });
   } else if (target.kind === "local" || target.kind === "loopback") {
     const n = listSessions(L).length;
-    out.push({ status: "ok", label: "delivery", name: "sessions", detail: `${n} on this machine, in ${path.join(L.root, "sessions")}` });
-    out.push({ status: "info", label: "cloud", detail: "off" });
+    out.push({ status: "ok", label: "delivery", name: "sessions", detail: `${n} kept on this machine, in ${path.join(L.root, "sessions")}${worker?.delivered ? `; ${worker.delivered} activities written` : ""}` });
   } else {
     const cred = resolveCredential(L, env);
     const fwd = resolveForwarding(L, env);
@@ -217,17 +207,17 @@ function shq(s: string): string {
   return /^[A-Za-z0-9_./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
-/** Print the checks, one row each, with the fix under every problem. Returns how many failed. */
-export function renderChecks(checks: Check[], io: { out: (s: string) => void }, opts: { verbose?: boolean; short?: (s: string) => string } = {}): number {
+/** Print the checks, one row each, with the fix under every problem. Returns the failure and warning counts. */
+export function renderChecks(checks: Check[], io: { out: (s: string) => void }, opts: { verbose?: boolean; short?: (s: string) => string } = {}): { failed: number; warned: number } {
   const short = opts.short ?? ((s: string) => s);
   const mark = { ok: "ok  ", warn: "warn", fail: "FAIL", info: "    " } as const;
   const W = 22;
   for (const c of checks) {
     if (c.quiet && c.status === "ok" && !opts.verbose) continue;
-    io.out(`  ${mark[c.status]}  ${(c.name ?? NAMES[c.label] ?? c.label).padEnd(W)} ${short(c.detail)}`);
+    io.out(`  ${mark[c.status]}  ${(c.name ?? c.label).padEnd(W)} ${short(c.detail)}`);
     if (c.fix && c.status !== "ok" && c.status !== "info") io.out(`        ${"".padEnd(W)} fix: ${c.fix}`);
   }
-  return checks.filter((c) => c.status === "fail").length;
+  return { failed: checks.filter((c) => c.status === "fail").length, warned: checks.filter((c) => c.status === "warn").length };
 }
 
 /** Which projects this install records. */
@@ -280,6 +270,7 @@ export function telemetryOutcomeChecks(root: string, now: number, inv = "gman"):
     out.push({
       status: "warn",
       label: "telemetry retried",
+      name: "telemetry resent",
       detail: `${n} request(s) told to resend since ${iso(Math.min(...recent.map(([, c]) => c.first_ms)))} because the journal was ${busy ? "busy" : "failing to write"}; Claude Code resends, but gives up after several tries`,
       fix: busy ? `usually transient; if it persists, run \`${inv} restart\`` : `check free disk space and permissions under ${root}`,
     });

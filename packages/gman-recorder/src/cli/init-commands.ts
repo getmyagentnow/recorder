@@ -7,7 +7,7 @@ import type { CliContext } from "./dispatch.ts";
 import type { Plan } from "./parse.ts";
 import { RECORDER_VERSION } from "./version.ts";
 import { runInit, runInitUninstall, autostartMarker, InitError } from "../init/init.ts";
-import { initChecks, renderChecks, receiverGapsPath, scopeCheck } from "../init/doctor.ts";
+import { initChecks, renderChecks, receiverGapsPath, scopeCheck, type Check } from "../init/doctor.ts";
 import { detectClaudeCode, userSettingsPath } from "../init/claude-config.ts";
 import { listSessions, loadActivities, summarize, writeView, openInBrowser } from "../init/viewer.ts";
 import { buildReceipt, renderReceipt, renderMarkdown, ANSI, PLAIN } from "../init/receipt.ts";
@@ -130,7 +130,7 @@ export async function cmdInitUninstall(plan: Plan, ctx: CliContext): Promise<num
  * `doctor` for installs made by `gman init`: plain checks, a fix under each problem.
  * `details` holds the low-level state lines, printed only with --verbose.
  */
-export function cmdInitDoctor(ctx: CliContext, opts: { verbose: boolean; details: string[] }): number {
+export function cmdInitDoctor(ctx: CliContext, opts: { verbose: boolean; details: string[]; problems: Check[] }): number {
   const m = readManifest(ctx.L.manifestPath);
   if (!m?.init) return EXIT.OK;
   const inv = invocation(ctx.env);
@@ -139,9 +139,9 @@ export function cmdInitDoctor(ctx: CliContext, opts: { verbose: boolean; details
   io.out("");
   const home = ctx.env.HOME;
   const short = (s: string) => (home && home.length > 1 ? s.split(home + "/").join("~/") : s);
-  const failed = renderChecks([...initChecks(ctx.L, m.init, ctx.env, inv), scopeCheck(m.init)], io, { verbose: opts.verbose, short });
+  const { failed, warned } = renderChecks([...opts.problems, ...initChecks(ctx.L, m.init, ctx.env, inv), scopeCheck(m.init)], io, { verbose: opts.verbose, short });
   io.out("");
-  if (failed) io.out(failed === 1 ? "1 problem. The fix is under it." : `${failed} problems. The fix is under each one.`);
+  if (failed || warned) io.out([failed ? `${failed} ${failed === 1 ? "failure" : "failures"}` : "", warned ? `${warned} ${warned === 1 ? "warning" : "warnings"}` : ""].filter(Boolean).join(", ") + ".");
   if (opts.verbose) {
     io.out("Details");
     for (const l of opts.details) io.out(l);
@@ -227,19 +227,48 @@ export async function cmdOpen(plan: Plan, ctx: CliContext): Promise<number> {
   return EXIT.OK;
 }
 
-/** The receipt for the newest session on this machine. */
+/**
+ * Where this machine's sessions go, from sinks.json or, without it, the delivery
+ * target. `local` is true when a file sink writes them under ~/.gman/sessions.
+ */
+function sessionDestinations(ctx: CliContext): { local: boolean; elsewhere: string[] } {
+  const inv = invocation(ctx.env);
+  const sinks = readSinksConfig(ctx.L);
+  if (sinks) {
+    return {
+      local: sinks.sinks.some((x) => x.type === "file"),
+      elsewhere: sinks.sinks.flatMap((x) => (x.type === "gateway" ? [`GMAN cloud: the cockpit link is in \`${inv} status\``] : x.type === "postgres" ? [`Postgres (sink ${x.id}): \`${inv} open --from ${x.id}\``] : [])),
+    };
+  }
+  const target = readDeliveryTarget(ctx.L);
+  return target.kind === "external" ? { local: false, elsewhere: [`${target.id}: the cockpit link is in \`${inv} status\``] } : { local: true, elsewhere: [] };
+}
+
+/** Color only on a terminal, and never when NO_COLOR is set or TERM is dumb. */
+export const useColor = (ctx: CliContext): boolean => !!ctx.io.isStdoutTTY && !ctx.env.NO_COLOR && ctx.env.TERM !== "dumb";
+
+/** The receipt for the newest session recorded on this machine. */
 export function cmdLast(plan: Plan, ctx: CliContext, now = Date.now()): number {
   const inv = invocation(ctx.env);
+  let dest: ReturnType<typeof sessionDestinations>;
+  try {
+    dest = sessionDestinations(ctx);
+  } catch (e) {
+    ctx.io.err(`Can't tell where sessions go: ${e instanceof Error ? e.message : e}. Run \`${inv} doctor\`.`);
+    return EXIT.ERROR;
+  }
+  if (!dest.local) {
+    // Anything under ~/.gman/sessions is left over from an earlier setup, so it isn't shown.
+    if (plan.json) ctx.io.out(JSON.stringify({ session: null, sessions_go_to: dest.elsewhere }));
+    else {
+      ctx.io.out("Sessions from this machine aren't kept here. They go to:");
+      for (const d of dest.elsewhere) ctx.io.out(`  ${d}`);
+    }
+    return EXIT.ERROR;
+  }
   const latest = listSessions(ctx.L)[0];
   if (!latest) {
-    let target: TargetConfig | null = null;
-    try {
-      target = readDeliveryTarget(ctx.L);
-    } catch {
-      /* fall through */
-    }
     if (plan.json) ctx.io.out(JSON.stringify({ session: null }));
-    else if (target?.kind === "external") ctx.io.out(`Sessions from this machine go to ${target.id}. The cockpit link is in:  ${inv} status`);
     else {
       ctx.io.out("No sessions yet on this machine.");
       ctx.io.out("Use Claude Code in a project where you ran init, then run this again.");
@@ -251,7 +280,7 @@ export function cmdLast(plan: Plan, ctx: CliContext, now = Date.now()): number {
     ctx.io.out(JSON.stringify(r));
     return EXIT.OK;
   }
-  const lines = plan.md ? renderMarkdown(r) : renderReceipt(r, inv, ctx.io.color ? ANSI : PLAIN, now);
+  const lines = plan.md ? renderMarkdown(r, inv, now) : renderReceipt(r, inv, useColor(ctx) ? ANSI : PLAIN, now);
   for (const l of lines) ctx.io.out(l);
   return EXIT.OK;
 }

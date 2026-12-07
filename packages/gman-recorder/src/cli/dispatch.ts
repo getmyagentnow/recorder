@@ -26,7 +26,8 @@ import { readReceiverPort } from "../runtime/receiver-config.ts";
 import { fingerprint as fpValue } from "../settings/secret-placement.ts";
 import { login, logout, authStatus, enrollFromStdin, resolveCredential } from "../auth/credentials.ts";
 import { setForwarding, resolveForwarding } from "../consent/forwarding.ts";
-import { readDeliveryTarget, assembleDeliveryStatus, type CaptureState } from "../delivery/state.ts";
+import { readDeliveryTarget, assembleDeliveryStatus, type CaptureState, type TargetConfig } from "../delivery/state.ts";
+import type { Check } from "../init/doctor.ts";
 import { lstatSafe } from "../runtime/secure-io.ts";
 import { parseCommand, isParseError, type Plan } from "./parse.ts";
 import { HealthChannel, journalWritable, type DaemonFactsSource } from "../health/channel.ts";
@@ -48,7 +49,7 @@ export interface CliIO {
   stdin?: string; // populated by the entrypoint only for the auth-login --stdin plan
   stdinStream?: Readable; // populated by the entrypoint only for the hook plan (piped capture payload)
   isStdinTTY?: boolean; // the real tty fact, preserved through normalization
-  color?: boolean; // stdout is a terminal and NO_COLOR is unset
+  isStdoutTTY?: boolean; // the real tty fact for stdout; color also checks NO_COLOR and TERM
   promptSecret?: (label: string) => Promise<string>; // set by the entrypoint only on a real TTY
   confirm?: (question: string) => Promise<boolean>; // set by the entrypoint only on a real TTY
 }
@@ -706,6 +707,24 @@ function compatLines(ctx: CliContext): string[] {
   });
 }
 
+/** A gateway that has said it can't accept what this recorder sends is a failure, from the verdict cache. */
+function compatProblems(ctx: CliContext, inv: string): Check[] {
+  let target;
+  try {
+    target = readDeliveryTarget(ctx.L);
+  } catch {
+    return []; // reported by the plain checks
+  }
+  if (target.kind !== "external") return [];
+  const key = compatKeyFor(ctx, target.id);
+  const now = Date.now();
+  return (["activity", "envelope", "health"] as Coordinate[]).flatMap((c): Check[] => {
+    const v = readVerdict(ctx.L, key, c, now);
+    if (v.verdict !== "incompatible") return [];
+    return [{ status: "fail", label: `compat ${c}`, name: "gateway", detail: `${target.id} doesn't accept this recorder's ${c} format ${key.own[c]}${v.code ? ` (${v.code})` : ""}`, fix: `update the recorder: npx -y @gman-ai/recorder@latest init` }];
+  });
+}
+
 function identityLine(ctx: CliContext): string {
   const r = readInstallationId(ctx.L);
   if (r.state === "valid") return `  identity:   ${r.installationId}`;
@@ -724,6 +743,11 @@ async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
   }
   const plain = hasInit && installationState(ctx.L) !== "corrupt";
   const details: string[] = [];
+  // Problems in the state below that the plain checks don't cover; in plain mode
+  // each becomes a check with its fix and counts toward the exit code.
+  const problems: Check[] = [];
+  const inv = invocation(ctx.env);
+  const unsafeFix = `check ownership and permissions under ${ctx.L.root} (owner-only, your user)`;
   const io = { out: plain ? (l: string) => void details.push(l) : (l: string) => ctx.io.out(l) };
   if (!plain) io.out("gman doctor");
   const a = ctx.registry.default();
@@ -733,6 +757,7 @@ async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
     io.out(`  node:       ${rec.node_version} (${rec.node_path})`);
   } catch (e) {
     io.out(`  node:       unavailable (${e instanceof Error ? e.message : e})`);
+    problems.push({ status: "fail", label: "node runtime", detail: `the recorder can't use its recorded Node: ${e instanceof Error ? e.message : e}`, fix: `${inv} init (records the Node you run it with)` });
   }
   const inst = installationState(ctx.L);
   io.out(`  install:    ${inst}`);
@@ -748,19 +773,31 @@ async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
     io.out(`  forwarding: ${fwd.enabled ? "on" : "off"} (${fwd.source})`);
   } catch (e) {
     io.out(`  forwarding: error (${e instanceof Error ? e.message : e})`);
+    problems.push({ status: "fail", label: "forwarding", name: "cloud consent", detail: `the consent setting can't be read: ${e instanceof Error ? e.message : e}`, fix: unsafeFix });
   }
+  let deliveryTarget: TargetConfig | null = null;
   try {
-    const target = readDeliveryTarget(ctx.L);
-    const st = assembleDeliveryStatus({ captureState: captureState(ctx.L), target, forwardingEnabled, credential: { present: cred.present, valid: cred.valid } });
-    io.out(`  capture:    ${captureLabel(ctx.L, st.capture.state)}`);
-    io.out(`  delivery:   ${st.delivery.state}${st.delivery.reason ? " (" + st.delivery.reason + ")" : ""}`);
+    deliveryTarget = readDeliveryTarget(ctx.L);
   } catch (e) {
+    // The plain checks report an unreadable target, with its fix.
     io.out(`  delivery:   error (${e instanceof Error ? e.message : e})`);
+  }
+  if (deliveryTarget) {
+    try {
+      const st = assembleDeliveryStatus({ captureState: captureState(ctx.L), target: deliveryTarget, forwardingEnabled, credential: { present: cred.present, valid: cred.valid } });
+      io.out(`  capture:    ${captureLabel(ctx.L, st.capture.state)}`);
+      io.out(`  delivery:   ${st.delivery.state}${st.delivery.reason ? " (" + st.delivery.reason + ")" : ""}`);
+    } catch (e) {
+      io.out(`  delivery:   error (${e instanceof Error ? e.message : e})`);
+      problems.push({ status: "fail", label: "delivery state", detail: `can't be read: ${e instanceof Error ? e.message : e}`, fix: unsafeFix });
+    }
   }
   const otlp = otlpLine(ctx.L);
   io.out(`  otlp:       ${otlp ?? "not configured"}`);
   io.out(`  rotation:   ${rotationLine(ctx.L)}`);
   io.out(identityLine(ctx));
+  const id = readInstallationId(ctx.L);
+  if (id.state !== "valid" && id.state !== "absent") problems.push({ status: "fail", label: "identity", name: "installation id", detail: `can't be read safely: ${id.error}`, fix: unsafeFix });
   // --probe: live per-coordinate negotiation against the configured external
   // gateway; verdicts are recorded as evidence. Without it, the cached
   // verdicts (with their age) are shown.
@@ -772,11 +809,9 @@ async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
       io.out(`  probe:      target config unsafe (${e instanceof Error ? e.message : e})`);
       if (!plain) return inst === "corrupt" ? EXIT.RUNTIME : EXIT.OK;
     }
-    if (!target) {
-      /* reported above */
-    } else if (target.kind !== "external") {
+    if (target && target.kind !== "external") {
       io.out("  probe:      skipped (local-only target)");
-    } else {
+    } else if (target) {
       const d = resolveRecorderDelivery(ctx.L, ctx.env);
       if (d.status !== "ready" || !d.target.apiKey) {
         io.out(`  probe:      skipped (delivery ${d.status === "paused" ? d.reason : "not ready"})`);
@@ -787,6 +822,11 @@ async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
           // 401/403 here is credential evidence — reported as such; the
           // daemon's own channels pause on their next authenticated exchange.
           io.out(out.kind === "credential_rejected" ? `  probe:      credential rejected (${out.status})` : `  probe:      unreachable (${out.error})`);
+          problems.push(
+            out.kind === "credential_rejected"
+              ? { status: "fail", label: "probe", name: "cloud key", detail: `${target.id} rejected the API key (${out.status})`, fix: `${inv} auth login (create a key at https://getmyagentnow.com/cockpit/dev/keys), then ${inv} delivery resume` }
+              : { status: "warn", label: "probe", name: "gateway", detail: `${target.id} can't be reached: ${out.error}`, fix: `check the network or proxy, then ${inv} doctor --probe` },
+          );
         } else {
           recordVerdicts(ctx.L, key, out.verdicts, Date.now());
           for (const c of ["activity", "envelope", "health"] as Coordinate[]) {
@@ -798,9 +838,10 @@ async function cmdDoctor(plan: Plan, ctx: CliContext): Promise<number> {
     }
   }
   for (const line of compatLines(ctx)) io.out(line);
+  problems.push(...compatProblems(ctx, inv));
   if (inst === "corrupt") return EXIT.RUNTIME;
   // Installs made by `gman init`: end-to-end checks, each with its fix.
-  if (plain) return cmdInitDoctor(ctx, { verbose: !!plan.verbose || !!plan.probe, details });
+  if (plain) return cmdInitDoctor(ctx, { verbose: !!plan.verbose || !!plan.probe, details, problems });
   return EXIT.OK;
 }
 

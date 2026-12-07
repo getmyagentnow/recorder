@@ -57,7 +57,7 @@ async function main(): Promise<number> {
     return EXIT.USAGE;
   }
 
-  const io: CliIO = { out, err, isStdinTTY: !!process.stdin.isTTY, color: !!process.stdout.isTTY && !process.env.NO_COLOR };
+  const io: CliIO = { out, err, isStdinTTY: !!process.stdin.isTTY, isStdoutTTY: !!process.stdout.isTTY };
 
   // The hook plan drains its piped payload itself (bounded prefix, full drain).
   // On a TTY there is no payload — hand it an empty stream so it can never hang.
