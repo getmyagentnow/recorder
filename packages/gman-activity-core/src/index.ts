@@ -43,6 +43,7 @@ export {
   recordIdentity,
   DispositionLedger,
   HOOK_META_EVENTS,
+  CLIENT_OPERATIONAL_EVENTS,
   type EventFamily,
   type Disposition,
 } from "./normalize/disposition";

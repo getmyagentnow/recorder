@@ -56,6 +56,26 @@ describe("intentional-zero-output suppression (reconcileOpen)", () => {
     expect(recon.open).toBe(0);
     expect(recon.zeroOutput).toBe(0);
   });
+
+  it("client housekeeping events settle to nothing: no capture.gap, no zero-output alarm", () => {
+    const eng = new FinalityEngine({ settlementMs: 1000, abandonmentMs: 60000 });
+    for (let i = 0; i < 5; i++) eng.addJournalRecord(jr("otlp-logs", otlpLog("plugin_loaded", { "plugin.scope": "user" }), 1000 + i));
+    eng.addJournalRecord(jr("otlp-logs", otlpLog("managed_settings_resolved", {}), 1010));
+    eng.addJournalRecord(jr("otlp-logs", otlpLog("retention_sweep", { result: "ok" }), 1020));
+    const out = eng.tick(3000);
+    expect(out.filter((i) => (i.activity as any).activity_type === "capture.gap")).toHaveLength(0);
+    expect(out).toHaveLength(0);
+    const recon = eng.reconcileOpen(new Set<string>());
+    expect(recon.open).toBe(0);
+    expect(recon.zeroOutput).toBe(0);
+  });
+
+  it("an unmapped behavioral event still settles to a visible capture.gap", () => {
+    const eng = new FinalityEngine({ settlementMs: 1000, abandonmentMs: 60000 });
+    eng.addJournalRecord(jr("otlp-logs", otlpLog("api_error", { status_code: "529" }), 1000));
+    const out = eng.tick(3000);
+    expect(out.filter((i) => (i.activity as any).activity_type === "capture.gap")).toHaveLength(1);
+  });
 });
 
 describe("intrinsic-identity late records — within-life single-count + replay idempotence", () => {
