@@ -9,19 +9,9 @@
 // anywhere in a chain makes the whole call a test run, because "did the tests
 // run after the last edit" is the question this answers.
 
-export const COMMAND_CATEGORIES = [
-  "test",
-  "typecheck",
-  "lint",
-  "build",
-  "install",
-  "git",
-  "script",
-  "other",
-  "file",
-] as const;
+import { COMMAND_CATEGORIES, type CommandCategory } from "../checks";
 
-export type CommandCategory = (typeof COMMAND_CATEGORIES)[number];
+export { COMMAND_CATEGORIES, type CommandCategory };
 
 // Most significant first. "file" (ls, cat, cd, grep...) is the least informative,
 // so `curl ... | grep x` is "other" and `cd dir && npm test` is "test".

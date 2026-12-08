@@ -36,7 +36,7 @@ export { DEFAULT_LIMITS, MIN_ACTIVITY_BYTES } from "./normalize/limits";
 export type { Limits } from "./normalize/limits";
 export type { NormalizeOptions } from "./normalize/pipeline";
 export { safeMetadataString, containsSecret } from "./normalize/privacy";
-export type { CommandCategory } from "./normalize/command-category";
+export * from "./checks";
 export { withoutPlainRepoNames } from "./repo-names";
 export {
   classifyObservedEvent,

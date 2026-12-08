@@ -22,7 +22,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -61,7 +61,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -102,7 +102,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -153,7 +153,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -203,7 +203,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -272,7 +272,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -322,7 +322,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -391,7 +391,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -447,7 +447,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -503,7 +503,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -567,7 +567,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -636,7 +636,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -687,7 +687,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -751,7 +751,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -824,7 +824,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -884,7 +884,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -952,7 +952,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1021,7 +1021,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -1075,7 +1075,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -1125,7 +1125,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1189,7 +1189,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1253,7 +1253,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1299,7 +1299,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1371,7 +1371,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -1419,7 +1419,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1491,7 +1491,7 @@
           "provenance": {
             "otel": true,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "tool": {
@@ -1541,7 +1541,7 @@
           "provenance": {
             "otel": true,
             "hook": false,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1605,7 +1605,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1646,7 +1646,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1705,7 +1705,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1750,7 +1750,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1807,7 +1807,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1848,7 +1848,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1889,7 +1889,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1930,7 +1930,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -1975,7 +1975,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -2074,7 +2074,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {
@@ -2114,7 +2114,7 @@
           "provenance": {
             "otel": false,
             "hook": true,
-            "normalizer_version": "0.1.0"
+            "normalizer_version": "0.2.0"
           },
           "content_scope": "metadata_only",
           "privacy": {

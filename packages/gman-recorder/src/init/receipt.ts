@@ -1,11 +1,10 @@
 // `gman last`: the receipt for one session, built from the local sink's
 // stripped gman.activity.v1 records (the same files `gman open` reads).
 import { summarize, timeOf, byTime } from "./viewer.ts";
+import { checksAfterLastEdit, checksText, commandCategory, exitCode, recordsChecks, type ChecksResult } from "../../../gman-activity-core/src/checks.ts";
 
 const WRITE_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const SEARCH_TOOLS = new Set(["Grep", "Glob"]);
-/** Command categories that count as checking the work, and how a line names them. */
-const CHECK_NOUN: Record<string, string> = { test: "tests", typecheck: "typecheck", build: "build" };
 /** Newest activity younger than this: the session is treated as still going. */
 const RECORDING_WINDOW_MS = 30_000;
 const LIST_CAP = 6;
@@ -24,12 +23,7 @@ export interface Problem {
   exit_code?: number;
 }
 
-/** Whether a test, typecheck or build ran after the last file edit, and how the last one exited. */
-export interface Checks {
-  state: "passed" | "failed" | "none";
-  /** "tests", "typecheck" or "build": the check that decided. */
-  check?: string;
-}
+
 
 export interface Receipt {
   session_id: string;
@@ -52,8 +46,8 @@ export interface Receipt {
   model: { calls: number; models: string[]; total_input_tokens: number; cache_read_tokens: number; output_tokens: number };
   subagents: { type: string; duration_ms?: number; tool_calls?: number }[];
   prompted: boolean;
-  /** Null when the session records no command categories (recorders before 0.2.0) or no file edits. */
-  checks: Checks | null;
+  /** Tests, typecheck or build after the last edit. Null for sessions recorded before 0.2.0, and for sessions with no file edit. */
+  checks: ChecksResult | null;
 }
 
 const realPath = (t: unknown): t is string => typeof t === "string" && t !== "" && t !== REDACTED;
@@ -83,8 +77,6 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
   const models: string[] = [];
   const subagents: Receipt["subagents"] = [];
   const lifecycleStarts: string[] = [];
-  let categorized = false;
-  let lastEdit = -Infinity;
   const sorted = [...acts].sort(byTime);
   for (const a of sorted) {
     const t = a?.activity_type;
@@ -92,7 +84,6 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
       const name: string = a.tool.name;
       const target = a.tool.target;
       const problem = problemOf(a);
-      if (typeof a.tool.command_category === "string") categorized = true;
       if (problem) {
         (problem.kind === "failed" ? failed : stopped).push({
           at: timeOf(a),
@@ -100,12 +91,10 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
           ...(target ? { target } : {}),
           outcome: problem.outcome,
           ...(a.tool.duration_ms != null ? { duration_ms: a.tool.duration_ms } : {}),
-          ...(typeof a.tool.command_category === "string" ? { category: a.tool.command_category } : {}),
-          ...(Number.isInteger(a.tool.exit_code) ? { exit_code: a.tool.exit_code } : {}),
+          ...(commandCategory(a.tool.command_category) ? { category: commandCategory(a.tool.command_category) } : {}),
+          ...(exitCode(a.tool.exit_code) !== undefined ? { exit_code: exitCode(a.tool.exit_code) } : {}),
         });
       } else if (WRITE_TOOLS.has(name)) {
-        const at = Date.parse(timeOf(a) ?? "");
-        if (Number.isFinite(at)) lastEdit = Math.max(lastEdit, at);
         if (!realPath(target)) unnamedEdits++;
         else if (!changed.some((c) => c.file === target)) changed.push({ file: target, verb: name === "Write" ? "written" : "edited" });
       } else if (realPath(target) && name === "Read") {
@@ -125,18 +114,14 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
   }
   for (const type of lifecycleStarts) subagents.push({ type });
 
-  // The last test, typecheck or build after the last edit decides; one whose exit code was dropped
-  // (a pipe, a trailing command) neither passes nor fails.
-  let checks: Checks | null = null;
-  if (categorized && Number.isFinite(lastEdit)) {
-    let decider: any = null;
-    for (const a of sorted) {
-      const noun = CHECK_NOUN[a?.tool?.command_category];
-      if (a?.activity_type !== "tool.call" || !noun || !Number.isInteger(a.tool.exit_code)) continue;
-      if (Date.parse(timeOf(a) ?? "") > lastEdit) decider = a;
-    }
-    checks = decider ? { state: decider.tool.exit_code === 0 ? "passed" : "failed", check: CHECK_NOUN[decider.tool.command_category] } : { state: "none" };
-  }
+  const checks = recordsChecks(acts.map((a) => a?.provenance?.normalizer_version))
+    ? checksAfterLastEdit(
+        sorted.map((a) => {
+          const t = Date.parse(timeOf(a) ?? "");
+          return { type: a?.activity_type, status: a?.execution_status, toolName: a?.tool?.name, category: a?.tool?.command_category, exitCode: a?.tool?.exit_code, timeMs: Number.isFinite(t) ? t : null };
+        }),
+      )
+    : null;
 
   const first = summary.first_at ? Date.parse(summary.first_at) : NaN;
   const last = summary.last_at ? Date.parse(summary.last_at) : NaN;
@@ -230,21 +215,19 @@ const problemText = (p: Problem) => {
   return p.outcome === "failed" ? what : `${what} ${p.outcome}`;
 };
 
-/** "untested after the last edit", "tests passed after the last edit", "build failed after the last edit". */
-export function checksText(c: Checks): string {
-  return c.state === "none" ? "untested after the last edit" : `${c.check} ${c.state} after the last edit`;
-}
 
 export interface Style {
   bold: (s: string) => string;
   dim: (s: string) => string;
   red: (s: string) => string;
+  green: (s: string) => string;
 }
-export const PLAIN: Style = { bold: (s) => s, dim: (s) => s, red: (s) => s };
+export const PLAIN: Style = { bold: (s) => s, dim: (s) => s, red: (s) => s, green: (s) => s };
 export const ANSI: Style = {
   bold: (s) => `\x1b[1m${s}\x1b[22m`,
   dim: (s) => `\x1b[2m${s}\x1b[22m`,
   red: (s) => `\x1b[31m${s}\x1b[39m`,
+  green: (s) => `\x1b[32m${s}\x1b[39m`,
 };
 
 /** The short message for a session with nothing to report yet; null when it's done. */
@@ -269,7 +252,7 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
   const out: string[] = [""];
   const failures = r.failed.length || r.stopped.length;
   const head = [failures ? st.red(problemPhrase(r)) : problemPhrase(r), changedPhrase(r)];
-  if (r.checks && !recording) head.push(r.checks.state === "passed" ? checksText(r.checks) : st.red(checksText(r.checks)));
+  if (r.checks && !recording) head.push(r.checks.state === "passed" ? st.green(checksText(r.checks)) : st.red(checksText(r.checks)));
   if (recording) {
     out.push(notDone(r, inv, st, now, "")![0]);
     if (r.model.calls) head.push(money(r.cost_usd));
@@ -297,11 +280,6 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
     out.push("");
     out.push(st.dim(`Run again when the session goes quiet, or see it so far:  ${inv} open`));
     return out;
-  }
-  if (r.checks) {
-    const c = r.checks;
-    const text = c.state === "none" ? "none after the last edit" : `${c.check === "tests" ? "" : c.check + " "}${c.state} after the last edit`;
-    out.push(`${label("Tests")}${c.state === "passed" ? text : st.red(text)}`);
   }
   const looked = [...(r.read.length ? [capList(r.read)] : []), ...r.searched.slice(0, 3).map((s) => `searched ${s}`)];
   if (looked.length) out.push(`${label("Read")}${looked.join(" · ")}`);
