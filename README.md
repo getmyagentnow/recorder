@@ -16,6 +16,7 @@ npx -y @gman-ai/recorder init
 
 Usage, commands and what gets recorded: [packages/gman-recorder/README.md](packages/gman-recorder/README.md).
 How it works: [packages/gman-recorder/ARCHITECTURE.md](packages/gman-recorder/ARCHITECTURE.md).
+Why it is built this way: [packages/gman-recorder/docs/decisions.md](packages/gman-recorder/docs/decisions.md).
 Writing to your own database: [packages/gman-recorder/docs/postgres.md](packages/gman-recorder/docs/postgres.md).
 
 ## What's here
