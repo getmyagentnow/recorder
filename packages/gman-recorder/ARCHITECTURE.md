@@ -17,6 +17,8 @@ The code is in three packages: `gman-recorder` (the `gman` command, install and 
 journal, finality, outbox, sinks) and `gman-activity-core` (adapters and normalization). Only `@gman-ai/recorder` is
 published; the other two are bundled into it.
 
+The reasoning behind the main design choices, and what each one costs, is in [docs/decisions.md](docs/decisions.md).
+
 ## Capture
 
 **Hooks.** Claude Code runs `gman hook <event>` for seven events (session start/end, before and after each tool call,
