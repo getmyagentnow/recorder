@@ -35,7 +35,9 @@ export type { ActivitySink, ActivityEnvelope, SinkResult, SinkOutcome, SinkHealt
 export { DEFAULT_LIMITS, MIN_ACTIVITY_BYTES } from "./normalize/limits";
 export type { Limits } from "./normalize/limits";
 export type { NormalizeOptions } from "./normalize/pipeline";
-export { safeMetadataString } from "./normalize/privacy";
+export { safeMetadataString, containsSecret } from "./normalize/privacy";
+export type { CommandCategory } from "./normalize/command-category";
+export { withoutPlainRepoNames } from "./repo-names";
 export {
   classifyObservedEvent,
   isIntentionalZeroOutput,

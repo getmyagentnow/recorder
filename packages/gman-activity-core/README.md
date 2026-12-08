@@ -13,6 +13,11 @@ in any order.
 - Output is an allowlist. Prompts, command text, tool output, error text and user or organization identity never
   appear; file tools carry a project-relative path or a file name. Remaining strings are length-capped and redacted if
   they look like secrets.
+- Bash calls carry `tool.command_category`, classified from the command text by `src/normalize/command-category.ts`
+  (table-tested in `test/command-category.test.ts`), and `tool.exit_code` when Claude Code reported one and it is the
+  status of the command the category describes. The command text itself stays out.
+- `session.repo` (`id`, `branch_id`, and optionally `name`, `branch`) is defined here but filled in by the recorder,
+  which reads `.git`; this library does no I/O. `withoutPlainRepoNames` is the projection sinks off the machine get.
 - `event_id`s are derived from source identifiers. Data errors never throw: bad input is quarantined and counted in
   each session's report.
 

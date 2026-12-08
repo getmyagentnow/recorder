@@ -20,6 +20,7 @@ import { captureRootSafe } from "../delivery/bridge.ts";
 import { findOtelConflicts, collectManagedSources, readIfExists, type ManagedSource } from "./claude-config.ts";
 import { listSessions } from "./viewer.ts";
 import { sinkRows, sinkFix } from "../delivery/sinks-status.ts";
+import { repoKeyChecks } from "./repo-key-check.ts";
 
 export interface Check {
   /** "info" rows state a setting; they are never a problem. */
@@ -158,6 +159,7 @@ export function initChecks(L: GmanLayout, init: InitRecord, env: NodeJS.ProcessE
   // Telemetry that arrived after its tool call was already finalized. It is kept in the
   // journal but not merged into the delivered record, so say so instead of hiding it.
   out.push(...lateTelemetryChecks(L.root, d.state === "running"));
+  out.push(...repoKeyChecks(L.root, d.state === "running", env));
 
   // Telemetry the receiver refused for good, or told Claude Code to resend.
   out.push(...telemetryOutcomeChecks(L.root, Date.now(), inv));

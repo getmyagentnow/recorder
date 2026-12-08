@@ -69,3 +69,8 @@ export const DEFAULT_LIMITS: Limits = {
 export function cloudForwardingEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.GMAN_ENABLE_CLOUD_FORWARDING === "1";
 }
+
+/** Opt-in: send plain repository and branch names to sinks off this machine (default: keyed ids only). */
+export function plainRepoNamesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.GMAN_PLAIN_REPO_NAMES === "1";
+}

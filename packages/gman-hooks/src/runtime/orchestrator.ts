@@ -11,7 +11,8 @@ import { resolvePaths, DEFAULT_LIMITS, cloudForwardingEnabled, type GmanPaths, t
 import { classifyTarget } from "../delivery/ingest-client";
 import { nodeNamespace } from "../ids";
 import { CaptureService } from "../capture/service";
-import { DEFAULT_SETTLEMENT_MS } from "../capture/finality";
+import { DEFAULT_SETTLEMENT_MS, type FinalityConfig } from "../capture/finality";
+import { makeRepoResolver, repoKeyProblem, type RepoKeyProblem } from "../capture/repo-info";
 import { SessionMap } from "../capture/session-map";
 import { createOtlpReceiver } from "../capture/otlp-receiver";
 import { recordTelemetryOutcome } from "../capture/receiver-outcomes";
@@ -47,6 +48,8 @@ export interface Heartbeat {
    */
   deliveryTargetClass?: "loopback" | "external";
   cloudForwardingConfigured?: boolean;
+  /** Set when the daemon's GMAN_REPO_HASH_KEY was rejected, so sessions carry no repository ids. */
+  repoKeyProblem?: RepoKeyProblem;
   /**
    * Late records observed by this daemon instance since it started. Published here (fresh +
    * token-scoped) rather than in the durable finality-state counters, because lateness is a
@@ -79,6 +82,11 @@ export interface OrchestratorConfig {
   env?: NodeJS.ProcessEnv;
   /** Keep only sessions that also produced hook records (machine-wide telemetry, per-project hooks). */
   requireHookEvidence?: boolean;
+  /**
+   * cwd -> session.repo. Defaults to reading .git under the session's cwd with this
+   * install's repo key; `null` turns repository facts off.
+   */
+  repoFor?: FinalityConfig["repoFor"] | null;
 }
 
 function nodeSeed(root: string): string {
@@ -117,6 +125,7 @@ export class Orchestrator {
   /** Daemon-resolved delivery config enums, echoed into every heartbeat (no secret). */
   private readonly deliveryTargetClass?: "loopback" | "external";
   private readonly cloudForwardingConfigured: boolean;
+  private readonly repoKeyProblem: RepoKeyProblem | undefined;
 
   constructor(private readonly cfg: OrchestratorConfig) {
     this.paths = cfg.paths ?? resolvePaths();
@@ -131,7 +140,14 @@ export class Orchestrator {
       this.paths.journal,
       path.join(this.paths.root, "outbox"),
       this.paths.finalityState,
-      { settlementMs: this.settlementMs, abandonmentMs: this.abandonmentMs },
+      {
+        settlementMs: this.settlementMs,
+        abandonmentMs: this.abandonmentMs,
+        now: this.now,
+        ...(cfg.repoFor === null
+          ? {}
+          : { repoFor: cfg.repoFor ?? makeRepoResolver(path.dirname(this.paths.finalityState), cfg.env ?? process.env) }),
+      },
       this.sessions,
       cfg.requireHookEvidence ? { requireHookEvidence: true } : undefined,
       multi ? { sinks: multi.sinks!.map((x) => x.id), legacySink: multi.legacySink } : undefined
@@ -191,6 +207,7 @@ export class Orchestrator {
     // only for a ready config (a paused config established no target).
     this.deliveryTargetClass = delivery.status === "ready" ? classifyTarget(delivery.target.baseUrl).klass : undefined;
     this.cloudForwardingConfigured = cloudForwardingEnabled(cfg.env ?? process.env) || (delivery.status === "ready" && !!delivery.cloudConsent);
+    this.repoKeyProblem = cfg.repoFor === undefined ? repoKeyProblem(cfg.env ?? process.env) : undefined;
     this.rawMirror = makeRawMirror(this.paths.journal, path.join(this.paths.root, "raw-cursor.json"), {
       root: this.paths.rawStore,
       maxAgeMs: this.limits.rawMaxAgeMs,
@@ -287,6 +304,7 @@ export class Orchestrator {
       ...(this.cfg.startupNonce ? { startupNonce: this.cfg.startupNonce } : {}),
       deliveryTargetClass: this.deliveryTargetClass,
       cloudForwardingConfigured: this.cloudForwardingConfigured,
+      repoKeyProblem: this.repoKeyProblem,
       updatedMs: this.now(),
     };
     fs.mkdirSync(this.paths.root, { recursive: true, mode: 0o700 });

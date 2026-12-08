@@ -4,8 +4,10 @@ The recorder can write each finalized activity record to a Postgres database you
 local files and GMAN cloud. Records are the same `gman.activity.v1` metadata the other destinations get: event types,
 tool names (and MCP server names), the file or directory a file tool worked on (as a path relative to the project, or
 only the file name when it's outside the project), model names, token counts and cost, timings, status, subagent
-types, and session and tool-call ids. Prompt text, file contents, commands, search patterns and command output are not
-part of them.
+types, session and tool-call ids, each shell command's exit code and kind (test, build, lint, typecheck, install, git,
+script, file or other), and a keyed id for the git repository and branch a session started in. Prompt text, file
+contents, commands, search patterns and command output are not part of them. Repository and branch names are included
+only when the recorder runs with `GMAN_PLAIN_REPO_NAMES=1`.
 
 Works with Postgres 13 and later, including Supabase, Neon, RDS and anything behind PgBouncer.
 
@@ -82,6 +84,15 @@ Three views flatten the record for reading: `gman.session_timeline`, `gman.sessi
 Claude Code: `input_tokens` is uncached input only; `cache_read_tokens` and `cache_creation_tokens` are the rest, and
 `total_input_tokens` (in `gman.sessions`) is everything the model read.
 
+`exit_code` and `command_category` (in `gman.tool_calls` and `gman.session_timeline`) are set for shell commands.
+`exit_code` is the exit status of the command `command_category` describes. It is null when Claude Code reported none
+(a command that timed out, was interrupted, or is still running in the background), and when the status belongs to a
+different command: `npm test | tail` is a test, but its status is `tail`'s. `gman.sessions` has `test_runs`, and `repo_id` and `branch_id`: keyed ids that group sessions by
+repository and branch without naming them. They are computed with a key kept on the recording machine
+(`~/.gman/state/repo-key`), so the same repository gets a different id on each machine; set the same
+`GMAN_REPO_HASH_KEY` (16 characters or more) on every machine and CI runner to group across them. `repo` and `branch`
+are the names, and are null unless the recorder runs with `GMAN_PLAIN_REPO_NAMES=1`.
+
 ## Reading a session back
 
 The latest sessions:
@@ -114,6 +125,16 @@ from gman.tool_calls
 where status = 'failure' and at > now() - interval '7 days'
 group by tool
 order by failures desc;
+```
+
+Sessions where code changed and no test ran:
+
+```sql
+select s.session_id, s.repo_id, s.branch_id, s.first_at
+from gman.sessions s
+where s.test_runs = 0
+  and exists (select 1 from gman.tool_calls t
+              where t.session_id = s.session_id and t.tool in ('Edit', 'Write', 'MultiEdit', 'NotebookEdit'));
 ```
 
 Or open a session in the recorder's viewer straight from the database:

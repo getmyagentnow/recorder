@@ -9,6 +9,14 @@ Postgres migrations are append-only, so new versions add to the schema and never
 
 ## [Unreleased]
 
+- Bash calls record their exit code and what kind of command ran (test, typecheck, lint, build, install, git,
+  script, file, other). The kind is worked out on your machine; the command text still never leaves it.
+- Sessions record the git repository and branch they started in, as keyed ids. Names are kept in the local session
+  files and sent elsewhere only with `GMAN_PLAIN_REPO_NAMES=1`. `GMAN_REPO_HASH_KEY` groups ids across machines.
+- Postgres: migration 0004 adds `exit_code` and `command_category` to `gman.tool_calls` and `gman.session_timeline`,
+  and `repo_id`, `repo`, `branch_id`, `branch` and `test_runs` to `gman.sessions`. Records keep arriving before you
+  migrate (the table is unchanged); run `gman sinks migrate <id>` to get the new columns. `gman sinks list` says when a
+  schema is behind.
 - `gman last`: the newest session in the terminal (failures, files changed, model calls, cost). `--md` prints a
   note for a PR description, `--json` the same as data. `init` now suggests it as the next step.
 - `gman doctor`: plain-language checks with a fix under each problem. The low-level state lines moved to

@@ -65,9 +65,11 @@ After `npx`, run commands as `npx @gman-ai/recorder <command>`, or install the `
 
 Activity records follow the `gman.activity.v1` contract: event types, tool names (and MCP server names), the file or
 directory a file tool worked on (as a path relative to the project, or only the file name when it's outside the
-project), model names, token counts and cost, timings, status, subagent types, and session and tool-call ids. Each
-record also says which source (hook, telemetry, or both) it came from. Prompt text, file contents, commands, search
-patterns and command output are not part of them.
+project), model names, token counts and cost, timings, status, subagent types, and session and tool-call ids. Shell
+commands carry their exit code and what kind of command ran (test, build, lint and so on, worked out on your machine).
+Each session carries keyed ids for its git repository and branch; the names stay in the local files unless you set
+`GMAN_PLAIN_REPO_NAMES=1`. Each record also says which source (hook, telemetry, or both) it came from. Prompt text, file
+contents, commands, search patterns and command output are not part of them.
 
 The recorder's local journal under `~/.gman` keeps the raw hook and telemetry payloads it received, which can include
 that content. They never leave your machine. Processed payloads are deleted after 24 hours whenever the recorder runs,

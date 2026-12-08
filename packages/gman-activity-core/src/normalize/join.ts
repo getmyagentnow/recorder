@@ -11,6 +11,8 @@ import type { AgentActivityV1, OrphanReason } from "../schema/activity";
 import { NORMALIZER_VERSION } from "../schema/activity";
 import { toolCallId } from "./identity";
 import { mcpInfo, strippedFrom, toolTarget, unknownFieldNames, containsSecret } from "./privacy";
+import { classifyShellCommand, type CommandCategory } from "./command-category";
+import { exitCodeFromFailure, exitCodeFromSuccess, SHELL_TOOLS } from "./exit-code";
 
 export interface ToolGroup {
   tool_use_id: string;
@@ -137,6 +139,18 @@ const HOOK_TOOL_CONSUMED = new Set([
   "permission_mode",
 ]);
 
+/** A shell tool call's command classified; undefined for other tools or a missing command. */
+function shellCommand(toolName: string, toolInput: unknown): ReturnType<typeof classifyShellCommand> | undefined {
+  if (!SHELL_TOOLS.has(toolName) || toolInput === null || typeof toolInput !== "object") return undefined;
+  const cmd = (toolInput as Record<string, unknown>).command;
+  return typeof cmd === "string" && cmd.trim().length > 0 ? classifyShellCommand(cmd) : undefined;
+}
+
+/** True when duplicate records of one role would report different exit codes. */
+function exitCodesDisagree(recs: HookRecord[], read: (p: Record<string, unknown>) => number | undefined): boolean {
+  return new Set(recs.map((r) => String(read(r.payload) ?? ""))).size > 1;
+}
+
 export interface ToolCallResult {
   activity: AgentActivityV1;
   redactedValues: number;
@@ -170,7 +184,7 @@ export function assembleToolCall(
     const cwd = r.payload["cwd"];
     const name = str(r.payload.tool_name) ?? "";
     const t = toolTarget(name, r.payload.tool_input, cwd);
-    return [name, t.target ?? "", inputBytesOf(r.payload.tool_input)].join("␟");
+    return [name, t.target ?? "", inputBytesOf(r.payload.tool_input), shellCommand(name, r.payload.tool_input)?.category ?? ""].join("␟");
   });
   if (preSel.conflicting) conflictFields.push("tool_input");
   const postSel = selectRecord(g.hookPost, (r) =>
@@ -181,6 +195,9 @@ export function assembleToolCall(
     [String(r.payload.is_interrupt === true), String(num(r.payload.duration_ms) ?? "")].join("␟")
   );
   if (failSel.conflicting) conflictFields.push("is_interrupt");
+  if (exitCodesDisagree(g.hookPost, exitCodeFromSuccess) || exitCodesDisagree(g.hookPostFailure, exitCodeFromFailure)) {
+    conflictFields.push("exit_code");
+  }
   const decSel = selectRecord(g.otelDecision, (r) =>
     [str(r.attrs["decision"]) ?? "", str(r.attrs["source"]) ?? ""].join("␟")
   );
@@ -291,6 +308,22 @@ export function assembleToolCall(
       : ("tool_error" as const)
     : undefined;
 
+  // Shell tools: category from the command text (pre hook first; the post hooks repeat
+  // tool_input), exit code from the hook that reported the outcome. The exit code is kept
+  // only when it is the status of the command the category describes, and when it agrees
+  // with the status telemetry reported. Only the integer and the enum are emitted.
+  let exitCode: number | undefined;
+  let category: CommandCategory | undefined;
+  if (SHELL_TOOLS.has(toolName)) {
+    const shell = shellCommand(toolName, (hookPre ?? hookPost ?? hookPostFailure)?.payload.tool_input);
+    category = shell?.category;
+    if (hookPostFailure && !hookPost) exitCode = exitCodeFromFailure(hookPostFailure.payload);
+    else if (hookPost && !hookPostFailure) exitCode = exitCodeFromSuccess(hookPost.payload);
+    if (!shell?.exitDescribes) exitCode = undefined;
+    if (execution !== "success" && execution !== "failure") exitCode = undefined;
+    if (execution === "failure" && exitCode === 0) exitCode = undefined;
+  }
+
   const dedupedConflicts = [...new Set(conflictFields)].sort();
 
   const activity: AgentActivityV1 = {
@@ -347,6 +380,8 @@ export function assembleToolCall(
           }
         : {}),
       ...(errorKind ? { error_kind: errorKind } : {}),
+      ...(exitCode !== undefined ? { exit_code: exitCode } : {}),
+      ...(category !== undefined ? { command_category: category } : {}),
     },
     privacy: {
       stripped_fields: [...strippedSet].sort(),
