@@ -114,7 +114,7 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
   }
   for (const type of lifecycleStarts) subagents.push({ type });
 
-  const checks = recordsChecks(acts.map((a) => a?.provenance?.normalizer_version))
+  const checks = recordsChecks(acts.map((a) => ({ normalizerVersion: a?.provenance?.normalizer_version, category: a?.tool?.command_category })))
     ? checksAfterLastEdit(
         sorted.map((a) => {
           const t = Date.parse(timeOf(a) ?? "");

@@ -185,8 +185,11 @@ ok(hostile.failed[0].category === undefined && hostile.failed[0].exit_code === u
 ok(!renderReceipt(hostile, "gman", PLAIN, LATER).join("\n").includes("\u001b[2J"), "no raw escape sequence from a record is printed");
 
 ok(r.checks === null && !text.includes("after the last edit") && !md.includes("after the last edit"), "sessions recorded before 0.2.0 read exactly as before");
-const cats010 = buildReceipt("s-29", [tool(1, "Edit", "success", { target: "a.ts" }), tool(2, "Bash", "success", { command_category: "test", exit_code: 0 })], LATER);
-ok(cats010.checks === null, "the normalizer version decides, not whether some call carries a category");
+const stamped010 = (a: any) => ({ ...a, provenance: { ...a.provenance, normalizer_version: "0.1.0" } });
+const rec020 = buildReceipt("s-29", [tool(1, "Edit", "success", { target: "a.ts" }), tool(2, "Bash", "success", { command_category: "test", exit_code: 0 })].map(stamped010), LATER);
+ok(rec020.checks?.state === "passed", "recorder 0.2.0 (categories, normalizer still 0.1.0) gets a verdict");
+const old010 = buildReceipt("s-30", [tool(1, "Edit", "success", { target: "a.ts" }), tool(2, "Bash", "success")].map(stamped010), LATER);
+ok(old010.checks === null, "a 0.1.0 session without categories makes no claim");
 
 ok(modelName("claude-haiku-5-5") === "Haiku 5.5" && modelName("claude-opus-4-1-20250805") === "Opus 4.1" && modelName("claude-sonnet-4-20250514") === "Sonnet 4" && modelName("gpt-x") === "gpt-x", "model names");
 

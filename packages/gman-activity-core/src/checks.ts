@@ -46,22 +46,34 @@ function parseVersion(v: unknown): [number, number, number] | null {
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
 
-/**
- * Whether a session's records come from a normalizer that records command categories and exit
- * codes: every record that names a normalizer version names CHECKS_SINCE_NORMALIZER or later,
- * and at least one does. Older and mixed sessions make no checks claim.
- */
-export function recordsChecks(normalizerVersions: readonly unknown[]): boolean {
+/** What `recordsChecks` reads from each record of a session. */
+export interface VersionedRecord {
+  normalizerVersion?: unknown;
+  /** tool.command_category, for tool calls. */
+  category?: unknown;
+}
+
+const atLeastChecksVersion = (p: [number, number, number]): boolean => {
   const since = parseVersion(CHECKS_SINCE_NORMALIZER)!;
+  for (let i = 0; i < 3; i++) if (p[i] !== since[i]) return p[i] > since[i];
+  return true;
+};
+
+/**
+ * Whether a session's records carry command categories and exit codes, so a checks claim is fair:
+ * - every record that names a normalizer version names CHECKS_SINCE_NORMALIZER or later (and at
+ *   least one does), or
+ * - any record carries a valid command category. Recorder 0.2.0 records categories while still
+ *   stamping normalizer 0.1.0; its sessions with no command at all make no claim.
+ * Older sessions, and mixed sessions without a category, make no claim.
+ */
+export function recordsChecks(records: readonly VersionedRecord[]): boolean {
+  if (records.some((r) => isCategory(r.category))) return true;
   let any = false;
-  for (const v of normalizerVersions) {
-    if (v === undefined || v === null) continue;
-    const p = parseVersion(v);
-    if (!p) return false;
-    for (let i = 0; i < 3; i++) {
-      if (p[i] > since[i]) break;
-      if (p[i] < since[i]) return false;
-    }
+  for (const r of records) {
+    if (r.normalizerVersion === undefined || r.normalizerVersion === null) continue;
+    const p = parseVersion(r.normalizerVersion);
+    if (!p || !atLeastChecksVersion(p)) return false;
     any = true;
   }
   return any;

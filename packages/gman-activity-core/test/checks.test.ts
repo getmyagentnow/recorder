@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   checksAfterLastEdit,
@@ -57,18 +59,25 @@ describe("checksAfterLastEdit", () => {
 });
 
 describe("recordsChecks", () => {
-  it("0.2.0 and later record checks; older, mixed and unversioned sessions don't", () => {
-    expect(recordsChecks(["0.2.0", "0.2.0"])).toBe(true);
-    expect(recordsChecks(["0.10.0"])).toBe(true);
-    expect(recordsChecks(["1.0.0", undefined])).toBe(true);
-    expect(recordsChecks(["0.1.0"])).toBe(false);
-    expect(recordsChecks(["0.2.0", "0.1.0"])).toBe(false);
-    expect(recordsChecks([undefined, null])).toBe(false);
-    expect(recordsChecks(["test"])).toBe(false);
+  const v = (...versions: unknown[]) => versions.map((normalizerVersion) => ({ normalizerVersion }));
+  it("normalizer 0.2.0 and later record checks; older, mixed and unversioned sessions don't", () => {
+    expect(recordsChecks(v("0.2.0", "0.2.0"))).toBe(true);
+    expect(recordsChecks(v("0.10.0"))).toBe(true);
+    expect(recordsChecks(v("1.0.0", undefined))).toBe(true);
+    expect(recordsChecks(v("0.1.0"))).toBe(false);
+    expect(recordsChecks(v("0.2.0", "0.1.0"))).toBe(false);
+    expect(recordsChecks(v(undefined, null))).toBe(false);
+    expect(recordsChecks(v("x.y"))).toBe(false);
     expect(recordsChecks([])).toBe(false);
   });
+  it("any valid command category also counts (recorder 0.2.0 stamps normalizer 0.1.0)", () => {
+    expect(recordsChecks([{ normalizerVersion: "0.1.0" }, { normalizerVersion: "0.1.0", category: "file" }])).toBe(true);
+    expect(recordsChecks([{ category: "test" }])).toBe(true);
+    expect(recordsChecks([{ normalizerVersion: "0.1.0", category: "not-a-category" }])).toBe(false);
+    expect(recordsChecks([{ normalizerVersion: "0.1.0" }, { normalizerVersion: "0.1.0" }])).toBe(false);
+  });
   it("the current normalizer records checks", () => {
-    expect(recordsChecks([NORMALIZER_VERSION])).toBe(true);
+    expect(recordsChecks(v(NORMALIZER_VERSION))).toBe(true);
   });
 });
 
@@ -79,5 +88,14 @@ describe("display validation", () => {
     expect(exitCode(127)).toBe(127);
     expect(exitCode(256)).toBeUndefined();
     expect(exitCode(-1)).toBeUndefined();
+  });
+});
+
+describe("checks.ts stays dependency-free", () => {
+  it("imports nothing, so any surface (a browser bundle included) can use it", () => {
+    const src = fs.readFileSync(path.join(__dirname, "..", "src", "checks.ts"), "utf8");
+    expect(/^\s*import\b/m.test(src)).toBe(false);
+    expect(/\brequire\s*\(/.test(src)).toBe(false);
+    expect(/\bimport\s*\(/.test(src)).toBe(false);
   });
 });
