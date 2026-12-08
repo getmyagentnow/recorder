@@ -49,7 +49,20 @@ export function loadActivities(file: string): any[] {
   return out;
 }
 
-const timeOf = (a: any): string | null => a?.occurred_at ?? a?.observed_at ?? null;
+/** When an activity happened, or failing that when it arrived. */
+export const timeOf = (a: any): string | null => a?.occurred_at ?? a?.observed_at ?? null;
+const msOf = (a: any): number => {
+  const t = timeOf(a);
+  const ms = t == null ? NaN : Date.parse(t);
+  return Number.isFinite(ms) ? ms : NaN;
+};
+/** Order activities by time as instants (not as strings); undated ones go last. */
+export function byTime(a: any, b: any): number {
+  const ta = msOf(a);
+  const tb = msOf(b);
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return Number.isNaN(ta) ? (Number.isNaN(tb) ? 0 : 1) : -1;
+  return ta - tb;
+}
 
 export interface SessionSummary {
   session_id: string;
@@ -97,7 +110,7 @@ export function summarize(sessionId: string, acts: any[]): SessionSummary {
     first_at: null,
     last_at: null,
   };
-  const times: string[] = [];
+  const dated: any[] = [];
   for (const a of acts) {
     const t = a?.activity_type ?? "unknown";
     s.by_type[t] = (s.by_type[t] ?? 0) + 1;
@@ -117,12 +130,11 @@ export function summarize(sessionId: string, acts: any[]): SessionSummary {
     }
     if (t === "subagent.lifecycle" && a.subagent?.phase === "start") s.subagents++;
     if (t === "capture.gap") s.capture_gaps++;
-    const ts = timeOf(a);
-    if (ts) times.push(ts);
+    if (!Number.isNaN(msOf(a))) dated.push(a);
   }
-  times.sort();
-  s.first_at = times[0] ?? null;
-  s.last_at = times[times.length - 1] ?? null;
+  dated.sort(byTime);
+  s.first_at = dated.length ? timeOf(dated[0]) : null;
+  s.last_at = dated.length ? timeOf(dated[dated.length - 1]) : null;
   s.total_input_tokens = s.input_tokens + s.cache_read_tokens + s.cache_creation_tokens;
   s.cost_usd = Math.round(s.cost_usd * 1e6) / 1e6;
   return s;
@@ -168,12 +180,7 @@ function evidence(a: any): string {
 }
 
 export function renderHtml(sum: SessionSummary, acts: any[]): string {
-  const sorted = [...acts].sort((a, b) => {
-    const ta = timeOf(a);
-    const tb = timeOf(b);
-    if (ta && tb) return ta < tb ? -1 : ta > tb ? 1 : 0;
-    return ta ? -1 : tb ? 1 : 0;
-  });
+  const sorted = [...acts].sort(byTime);
   const rows = sorted
     .map((a) => {
       const status = a.execution_status ?? "";

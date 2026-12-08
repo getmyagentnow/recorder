@@ -7,6 +7,13 @@ What counts as breaking: removing or renaming a command or flag, changing the fo
 `gman.activity.v1` record, or the Postgres schema in a way that existing data, queries or configs stop working.
 Postgres migrations are append-only, so new versions add to the schema and never rewrite it.
 
+## [Unreleased]
+
+- `gman last`: the newest session in the terminal (failures, files changed, model calls, cost). `--md` prints a
+  note for a PR description, `--json` the same as data. `init` now suggests it as the next step.
+- `gman doctor`: plain-language checks with a fix under each problem. The low-level state lines moved to
+  `gman doctor --verbose`.
+
 ## [0.1.0] - 2026-12-06
 
 First release.

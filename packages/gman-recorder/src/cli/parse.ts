@@ -26,6 +26,7 @@ export type Op =
   | "forwarding-status"
   | "init"
   | "open"
+  | "last"
   | "delivery-target"
   | "delivery-resume"
   | "delivery-status"
@@ -51,6 +52,8 @@ export interface Plan {
   daemonNonce?: string;
   rotateMode?: "stage" | "finalize" | "status";
   probe?: boolean;
+  verbose?: boolean;
+  md?: boolean;
   pendingVerb?: string;
   helpExitOk?: boolean; // explicit `help` → exit 0; no-args → usage (exit 2)
   // init
@@ -112,8 +115,15 @@ export function parseCommand(argv: string[]): Plan | ParseError {
     }
 
     case "doctor": {
-      if (count(rest, "--probe") > 1 || rest.some((t) => t !== "--probe")) return { error: "usage: gman doctor [--probe]" };
-      return { op: "doctor", mutatesState: false, stdinMode: "none", probe: rest.includes("--probe") };
+      const ok = ["--probe", "--verbose"];
+      if (ok.some((f) => count(rest, f) > 1) || rest.some((t) => !ok.includes(t))) return { error: "usage: gman doctor [--verbose] [--probe]" };
+      return { op: "doctor", mutatesState: false, stdinMode: "none", probe: rest.includes("--probe"), verbose: rest.includes("--verbose") };
+    }
+
+    case "last": {
+      const ok = ["--md", "--json"];
+      if (ok.some((f) => count(rest, f) > 1) || rest.some((t) => !ok.includes(t)) || rest.length > 1) return { error: "usage: gman last [--md | --json]" };
+      return { op: "last", mutatesState: false, stdinMode: "none", md: rest.includes("--md"), json: rest.includes("--json") };
     }
 
     case "install": {

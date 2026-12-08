@@ -13,7 +13,7 @@ body:
     id: doctor
     attributes:
       label: gman doctor output
-      description: Run `npx @gman-ai/recorder doctor` and paste the output. It contains no secrets, but check it for paths you'd rather not share.
+      description: Run `npx @gman-ai/recorder doctor --verbose` and paste the output. It contains no secrets, but check it for paths you'd rather not share.
       render: text
     validations:
       required: true
