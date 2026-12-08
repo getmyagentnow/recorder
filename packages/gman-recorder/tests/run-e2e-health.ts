@@ -37,6 +37,7 @@ import { setDeliveryTarget } from "../src/delivery/state.ts";
 import { probeGateway, recordVerdicts, type CompatKey } from "../src/health/compat.ts";
 import { HealthChannel, journalWritable, type DaemonFactsSource, type HealthPostFetcher } from "../src/health/channel.ts";
 import { ENVELOPE_VERSION_SPOKEN, HEALTH_SCHEMA } from "../src/health/report.ts";
+import { RECORDER_VERSION } from "../src/cli/version.ts";
 
 // The gateway stack these tests run against lives in services/gateway of the main repository. Where it
 // isn't checked out (the public recorder repository), main() says so and returns instead of failing on an import.
@@ -56,7 +57,7 @@ const adapter = {
 } as AgentAdapter;
 const compatKey: CompatKey = {
   origin: PLACEHOLDER_ORIGIN,
-  recorderVersion: "0.1.0",
+  recorderVersion: RECORDER_VERSION,
   own: { activity: adapter.activityContract, envelope: ENVELOPE_VERSION_SPOKEN, health: HEALTH_SCHEMA },
 };
 

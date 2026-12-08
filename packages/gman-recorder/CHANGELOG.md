@@ -7,7 +7,7 @@ What counts as breaking: removing or renaming a command or flag, changing the fo
 `gman.activity.v1` record, or the Postgres schema in a way that existing data, queries or configs stop working.
 Postgres migrations are append-only, so new versions add to the schema and never rewrite it.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-08
 
 - Bash calls record their exit code and what kind of command ran (test, typecheck, lint, build, install, git,
   script, file, other). The kind is worked out on your machine; the command text still never leaves it.

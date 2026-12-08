@@ -126,11 +126,8 @@ jobs:
           if [ "$got" != "$INTEGRITY" ]; then echo "tarball changed between jobs: $got vs $INTEGRITY"; exit 1; fi
           echo "integrity $got"
 
-      # Uses trusted publishing when it's configured on npm; NPM_BOOTSTRAP_TOKEN exists only for the very first
-      # publish (see RELEASING.md) and should be deleted afterwards.
+      # Authenticates through npm trusted publishing (OIDC); no token is stored anywhere.
       - name: Publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
         run: npm publish --provenance --access public "$PWD/release/$FILE"
 
       # A new package or version can take several minutes to appear (0.1.0 took about 3), so wait up to 10.

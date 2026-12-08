@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { ensureLayout, layout as layoutOf, type GmanLayout } from "../runtime/paths.ts";
 import { AdapterRegistry, defaultRegistry, CLAUDE_CODE_ADAPTER, ACTIVITY_CONTRACT } from "../adapter/registry.ts";
-import { versionReport } from "./version.ts";
+import { RECORDER_VERSION, versionReport } from "./version.ts";
 import { dispatch, EXIT, type CliContext, type CliIO } from "./dispatch.ts";
 import { parseCommand, isParseError } from "./parse.ts";
 import { login } from "../auth/credentials.ts";
@@ -215,7 +215,7 @@ export const run = async () => {
     };
     const makeArtifact = () => {
       const p = path.join(tmp, `artifact${n++}.js`);
-      fs.writeFileSync(p, `#!/usr/bin/env node\nif (process.argv[2] === "version") console.log(JSON.stringify({ recorder: "0.1.0" }));\n`, { mode: 0o755 });
+      fs.writeFileSync(p, `#!/usr/bin/env node\nif (process.argv[2] === "version") console.log(JSON.stringify({ recorder: "${RECORDER_VERSION}" }));\n`, { mode: 0o755 });
       return p;
     };
 
@@ -225,7 +225,7 @@ export const run = async () => {
       const artifact = makeArtifact();
       let t = makeCtx(L, {}, { cwd: repo, selfArtifact: artifact });
       assert.strictEqual(await dispatch(["install"], t.ctx), EXIT.OK, t.all());
-      assert.ok(t.out.some((l) => /installed 0\.1\.0/.test(l)));
+      assert.ok(t.out.some((l) => l.includes(`installed ${RECORDER_VERSION} `)));
       assert.ok(t.out.some((l) => /not running/.test(l)), "install does not claim a running capture");
       const local = JSON.parse(fs.readFileSync(path.join(repo, ".claude", "settings.local.json"), "utf8"));
       const secret = (local.env.OTEL_EXPORTER_OTLP_HEADERS as string).split("=")[1];
@@ -297,7 +297,7 @@ export const run = async () => {
       // terminal fsync fails after the journal/backups were removed: settings are
       // Committed yet no artifacts remain. Compensation must still not run.
       await assert.rejects(
-        installRecorder({ L, adapter: defaultRegistry().default(), cwd: repo, artifactPath: makeArtifact(), version: "0.1.0", __failTerminalFsyncSettings: true }),
+        installRecorder({ L, adapter: defaultRegistry().default(), cwd: repo, artifactPath: makeArtifact(), version: RECORDER_VERSION, __failTerminalFsyncSettings: true }),
         /requires recovery/
       );
       assert.ok(!fs.existsSync(path.join(L.stateDir, "settings-journal.json")), "no journal remains (the trap)");
@@ -319,7 +319,7 @@ export const run = async () => {
           adapter: defaultRegistry().default(),
           cwd: repo,
           artifactPath: makeArtifact(),
-          version: "0.1.0",
+          version: RECORDER_VERSION,
           __beforeApplySettings: (key) => {
             if (key === "local" && !fs.existsSync(localPath)) fs.writeFileSync(localPath, JSON.stringify({ mine: true }) + "\n", { mode: 0o600 });
           },

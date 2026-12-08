@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import assert from "node:assert";
+import { RECORDER_VERSION } from "./version.ts";
 
 const pkgRoot = path.resolve(import.meta.dirname, "../..");
 const KEY = "gman_live_ABCDEFGH1234567890";
@@ -327,7 +328,7 @@ export const run = async () => {
 
       const inst = gman(["install"], h, undefined, repo);
       assert.strictEqual(inst.code, 0, inst.stderr);
-      assert.match(inst.stdout, /installed 0\.1\.0/);
+      assert.ok(inst.stdout.includes(`installed ${RECORDER_VERSION} `), inst.stdout);
       assert.match(inst.stdout, /capture:\s+not running/, "install does not claim a running capture");
       const localPath = path.join(repo, ".claude", "settings.local.json");
       const local = JSON.parse(fs.readFileSync(localPath, "utf8"));
@@ -342,7 +343,7 @@ export const run = async () => {
       // the installed launcher is itself the dispatcher
       const launcher = path.join(h, "bin", "current", "bin", "gman");
       const launched = execFileSync("node", [launcher, "version", "--json"], { encoding: "utf8", env: { ...process.env, GMAN_HOME: h } });
-      assert.strictEqual(JSON.parse(launched.trim()).recorder, "0.1.0");
+      assert.strictEqual(JSON.parse(launched.trim()).recorder, RECORDER_VERSION);
       // the exact installed hook path captures: pipe a payload through the launcher
       const hookPayload = JSON.stringify({ hook_event_name: "SessionStart", session_id: "e2e", source: "startup" });
       execFileSync("node", [launcher, "hook", "SessionStart"], { input: hookPayload, env: { ...process.env, GMAN_HOME: h } });
