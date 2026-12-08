@@ -7,6 +7,15 @@ What counts as breaking: removing or renaming a command or flag, changing the fo
 `gman.activity.v1` record, or the Postgres schema in a way that existing data, queries or configs stop working.
 Postgres migrations are append-only, so new versions add to the schema and never rewrite it.
 
+## [Unreleased]
+
+- `gman last` and `--md` show what kind of command failed and how it exited ("script · exit 127"), and whether a
+  test, typecheck or build ran after the last file edit ("tests and build passed after the last edit", "untested
+  after the last edit"). Sessions recorded before 0.2.0 read as before.
+- Records now carry `provenance.normalizer_version` 0.2.0. Surfaces use it to tell sessions that record command
+  categories and exit codes from older ones, so a session that only edited files reads "untested" rather than
+  nothing.
+
 ## [0.2.0] - 2026-12-08
 
 - Bash calls record their exit code and what kind of command ran (test, typecheck, lint, build, install, git,

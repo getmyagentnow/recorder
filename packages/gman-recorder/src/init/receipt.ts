@@ -1,6 +1,7 @@
 // `gman last`: the receipt for one session, built from the local sink's
 // stripped gman.activity.v1 records (the same files `gman open` reads).
 import { summarize, timeOf, byTime } from "./viewer.ts";
+import { checksAfterLastEdit, checksText, commandCategory, exitCode, recordsChecks, type ChecksResult } from "../../../gman-activity-core/src/checks.ts";
 
 const WRITE_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const SEARCH_TOOLS = new Set(["Grep", "Glob"]);
@@ -17,7 +18,12 @@ export interface Problem {
   /** failed, timed out (failures); interrupted, denied, cancelled (stopped) */
   outcome: string;
   duration_ms?: number;
+  /** Bash only, from 0.2.0 records: what kind of command ran, and its exit status when it describes that command. */
+  category?: string;
+  exit_code?: number;
 }
+
+
 
 export interface Receipt {
   session_id: string;
@@ -40,6 +46,8 @@ export interface Receipt {
   model: { calls: number; models: string[]; total_input_tokens: number; cache_read_tokens: number; output_tokens: number };
   subagents: { type: string; duration_ms?: number; tool_calls?: number }[];
   prompted: boolean;
+  /** Tests, typecheck or build after the last edit. Null for sessions recorded before 0.2.0, and for sessions with no file edit. */
+  checks: ChecksResult | null;
 }
 
 const realPath = (t: unknown): t is string => typeof t === "string" && t !== "" && t !== REDACTED;
@@ -69,14 +77,23 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
   const models: string[] = [];
   const subagents: Receipt["subagents"] = [];
   const lifecycleStarts: string[] = [];
-  for (const a of [...acts].sort(byTime)) {
+  const sorted = [...acts].sort(byTime);
+  for (const a of sorted) {
     const t = a?.activity_type;
     if (t === "tool.call" && a.tool?.name) {
       const name: string = a.tool.name;
       const target = a.tool.target;
       const problem = problemOf(a);
       if (problem) {
-        (problem.kind === "failed" ? failed : stopped).push({ at: timeOf(a), tool: name, ...(target ? { target } : {}), outcome: problem.outcome, ...(a.tool.duration_ms != null ? { duration_ms: a.tool.duration_ms } : {}) });
+        (problem.kind === "failed" ? failed : stopped).push({
+          at: timeOf(a),
+          tool: name,
+          ...(target ? { target } : {}),
+          outcome: problem.outcome,
+          ...(a.tool.duration_ms != null ? { duration_ms: a.tool.duration_ms } : {}),
+          ...(commandCategory(a.tool.command_category) ? { category: commandCategory(a.tool.command_category) } : {}),
+          ...(exitCode(a.tool.exit_code) !== undefined ? { exit_code: exitCode(a.tool.exit_code) } : {}),
+        });
       } else if (WRITE_TOOLS.has(name)) {
         if (!realPath(target)) unnamedEdits++;
         else if (!changed.some((c) => c.file === target)) changed.push({ file: target, verb: name === "Write" ? "written" : "edited" });
@@ -96,6 +113,15 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
     if (i >= 0) lifecycleStarts.splice(i, 1);
   }
   for (const type of lifecycleStarts) subagents.push({ type });
+
+  const checks = recordsChecks(acts.map((a) => ({ normalizerVersion: a?.provenance?.normalizer_version, category: a?.tool?.command_category })))
+    ? checksAfterLastEdit(
+        sorted.map((a) => {
+          const t = Date.parse(timeOf(a) ?? "");
+          return { type: a?.activity_type, status: a?.execution_status, toolName: a?.tool?.name, category: a?.tool?.command_category, exitCode: a?.tool?.exit_code, timeMs: Number.isFinite(t) ? t : null };
+        }),
+      )
+    : null;
 
   const first = summary.first_at ? Date.parse(summary.first_at) : NaN;
   const last = summary.last_at ? Date.parse(summary.last_at) : NaN;
@@ -119,6 +145,7 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
     model: { calls: summary.llm_requests, models, total_input_tokens: summary.total_input_tokens, cache_read_tokens: summary.cache_read_tokens, output_tokens: summary.output_tokens },
     subagents,
     prompted: (summary.by_type["prompt.submit"] ?? 0) > 0,
+    checks,
   };
 }
 
@@ -179,22 +206,28 @@ function changedPhrase(r: Receipt): string {
   return [named, unnamed].filter(Boolean).join(" · ") || "no file edits";
 }
 
-/** What a problem row says: the tool and target, plus the outcome unless the heading already says it. */
+/** "script · exit 127", or the category alone when the exit code isn't that command's. */
+const commandLabel = (p: Problem): string => (p.category ? (p.exit_code === undefined ? p.category : `${p.category} · exit ${p.exit_code}`) : "");
+
+/** What a problem row says: the tool and target, what kind of command and how it exited, plus the outcome unless the heading already says it. */
 const problemText = (p: Problem) => {
-  const what = [p.tool, p.target].filter(Boolean).join(" ");
+  const what = [p.tool, p.target].filter(Boolean).join(" ") + (p.category ? `  ${commandLabel(p)}` : "");
   return p.outcome === "failed" ? what : `${what} ${p.outcome}`;
 };
+
 
 export interface Style {
   bold: (s: string) => string;
   dim: (s: string) => string;
   red: (s: string) => string;
+  green: (s: string) => string;
 }
-export const PLAIN: Style = { bold: (s) => s, dim: (s) => s, red: (s) => s };
+export const PLAIN: Style = { bold: (s) => s, dim: (s) => s, red: (s) => s, green: (s) => s };
 export const ANSI: Style = {
   bold: (s) => `\x1b[1m${s}\x1b[22m`,
   dim: (s) => `\x1b[2m${s}\x1b[22m`,
   red: (s) => `\x1b[31m${s}\x1b[39m`,
+  green: (s) => `\x1b[32m${s}\x1b[39m`,
 };
 
 /** The short message for a session with nothing to report yet; null when it's done. */
@@ -219,6 +252,7 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
   const out: string[] = [""];
   const failures = r.failed.length || r.stopped.length;
   const head = [failures ? st.red(problemPhrase(r)) : problemPhrase(r), changedPhrase(r)];
+  if (r.checks && !recording) head.push(r.checks.state === "passed" ? st.green(checksText(r.checks)) : st.red(checksText(r.checks)));
   if (recording) {
     out.push(notDone(r, inv, st, now, "")![0]);
     if (r.model.calls) head.push(money(r.cost_usd));
@@ -273,13 +307,17 @@ export function renderMarkdown(r: Receipt, inv: string, now = Date.now()): strin
   const early = notDone(r, inv, PLAIN, now, `Run \`${inv} last --md\` again when the session goes quiet.`);
   if (early) return early;
   const head = ["**Agent session**", "Claude Code", ...r.model.models.map(modelName), elapsed(r.elapsed_ms), r.model.calls ? money(r.cost_usd) : ""].filter(Boolean).join(" · ");
-  const row = (p: Problem) => `${[p.tool, p.target ? `\`${p.target}\`` : ""].filter(Boolean).join(" ")}${p.outcome === "failed" ? "" : ` (${p.outcome})`} at ${clock(p.at)}`;
+  const row = (p: Problem) => `${[p.tool, p.target ? `\`${p.target}\`` : "", commandLabel(p)].filter(Boolean).join(" ")}${p.outcome === "failed" ? "" : ` (${p.outcome})`} at ${clock(p.at)}`;
   const lines = [head];
   if (r.failed.length) lines.push(`- Failed: ${capList(r.failed.map(row))}`);
   if (r.stopped.length) lines.push(`- Stopped: ${capList(r.stopped.map(row))}`);
   const edits = r.changed.map((c) => `\`${c.file}\` (${c.verb})`);
   const unnamed = r.unnamed_edits ? [`${plural(r.unnamed_edits, r.changed.length ? "more edit" : "edit", r.changed.length ? "more edits" : "edits")} without a path`] : [];
   lines.push(edits.length || unnamed.length ? `- Changed: ${[capList(edits), ...unnamed].filter(Boolean).join(", ")}` : "- No file edits");
+  if (r.checks) {
+    const t = checksText(r.checks);
+    lines.push(`- ${t[0].toUpperCase()}${t.slice(1)}`);
+  }
   lines.push(`- ${[plural(r.tool_calls, "tool call"), plural(r.model.calls, "model call"), r.subagents.length ? plural(r.subagents.length, "subagent") : ""].filter(Boolean).join(", ")}`);
   lines.push("", "<sub>Recorded by GMAN</sub>");
   return lines;

@@ -155,6 +155,42 @@ ok(md.includes("- Changed: `calc.py` (edited), `summary.md` (written)"), "PR not
 ok(md.includes("- 9 tool calls, 4 model calls, 1 subagent") && md.endsWith("<sub>Recorded by GMAN</sub>"), "PR note counts and signature");
 ok(!/metadata|recogni[sz]ed/i.test(md), "PR note carries no disclaimers");
 
+// 0.2.0 records: command category and exit code on Bash calls, and the checks after the last
+// edit. The rule itself is tested with activity-core (test/checks.test.ts); this checks that the
+// receipt renders its result.
+const v020 = (a: any) => ({ ...a, provenance: { ...a.provenance, normalizer_version: "0.2.0" } });
+const with020 = SESSION.map((a: any) => v020(a.activity_type === "tool.call" && a.tool.name === "Bash" && a.tool.error_kind === "tool_error" ? { ...a, tool: { ...a.tool, command_category: "script", exit_code: 127 } } : a));
+const r020 = buildReceipt("s-20", with020, LATER);
+ok(r020.failed[0].category === "script" && r020.failed[0].exit_code === 127, "a 0.2.0 failure carries its category and exit code");
+ok(JSON.stringify(r020.checks) === JSON.stringify({ state: "none", categories: [] }), "edits and no check after the last one");
+const t020 = renderReceipt(r020, "gman", PLAIN, LATER).join("\n");
+ok(t020.includes(`  Failed    ${clock(at(5))}  Bash  script · exit 127  20 ms`), "failure row: category and exit code");
+ok(t020.includes("1 command failed · 2 stopped · changed 2 files · untested after the last edit"), "headline says untested");
+ok(!t020.includes("Tests "), "no separate Tests line: the headline says it once");
+ok(renderReceipt(r020, "gman", ANSI, LATER).join("\n").includes("\x1b[31muntested after the last edit"), "untested is red on a terminal");
+const md020 = renderMarkdown(r020, "gman", LATER).join("\n");
+ok(md020.includes(`- Failed: Bash script · exit 127 at ${clock(at(5))}`) && md020.includes("- Untested after the last edit"), "PR note: category, exit code, untested");
+
+const passed020 = buildReceipt("s-21", [...with020, v020(tool(13, "Bash", "success", { command_category: "test", exit_code: 0 }))], LATER);
+const passedText = renderReceipt(passed020, "gman", PLAIN, LATER).join("\n");
+ok(passedText.includes("· tests passed after the last edit"), "headline: passed");
+ok(renderReceipt(passed020, "gman", ANSI, LATER).join("\n").includes("\x1b[32mtests passed after the last edit"), "passed is green on a terminal");
+ok(renderMarkdown(passed020, "gman", LATER).includes("- Tests passed after the last edit"), "PR note: passed");
+
+const edits020 = buildReceipt("s-27", [act("prompt.submit", 0), llm(1, 0.001), tool(2, "Edit", "success", { target: "a.ts" })].map(v020), LATER);
+ok(renderReceipt(edits020, "gman", PLAIN, LATER).join("\n").includes("changed 1 file · untested after the last edit"), "an edits-only 0.2.0 session (no commands at all) is untested");
+
+const hostile = buildReceipt("s-28", [v020(tool(1, "Edit", "success", { target: "a.ts" })), v020(tool(2, "Bash", "failure", { error_kind: "tool_error", command_category: "\u001b[2Jtest", exit_code: 999 }))], LATER);
+ok(hostile.failed[0].category === undefined && hostile.failed[0].exit_code === undefined, "an unknown category or out-of-range exit code never reaches the terminal");
+ok(!renderReceipt(hostile, "gman", PLAIN, LATER).join("\n").includes("\u001b[2J"), "no raw escape sequence from a record is printed");
+
+ok(r.checks === null && !text.includes("after the last edit") && !md.includes("after the last edit"), "sessions recorded before 0.2.0 read exactly as before");
+const stamped010 = (a: any) => ({ ...a, provenance: { ...a.provenance, normalizer_version: "0.1.0" } });
+const rec020 = buildReceipt("s-29", [tool(1, "Edit", "success", { target: "a.ts" }), tool(2, "Bash", "success", { command_category: "test", exit_code: 0 })].map(stamped010), LATER);
+ok(rec020.checks?.state === "passed", "recorder 0.2.0 (categories, normalizer still 0.1.0) gets a verdict");
+const old010 = buildReceipt("s-30", [tool(1, "Edit", "success", { target: "a.ts" }), tool(2, "Bash", "success")].map(stamped010), LATER);
+ok(old010.checks === null, "a 0.1.0 session without categories makes no claim");
+
 ok(modelName("claude-haiku-5-5") === "Haiku 5.5" && modelName("claude-opus-4-1-20250805") === "Opus 4.1" && modelName("claude-sonnet-4-20250514") === "Sonnet 4" && modelName("gpt-x") === "gpt-x", "model names");
 
 // ---------- parsing ----------
