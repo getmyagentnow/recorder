@@ -10,7 +10,7 @@ import { readDeliveryTarget } from "../delivery/state.ts";
 import { readVerdict } from "../health/compat.ts";
 import { ENVELOPE_VERSION_SPOKEN, HEALTH_SCHEMA } from "../health/report.ts";
 
-export const RECORDER_VERSION = "0.1.0";
+export const RECORDER_VERSION = "0.2.0";
 
 export interface VersionReport {
   recorder: string;

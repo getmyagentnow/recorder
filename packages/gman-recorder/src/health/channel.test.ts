@@ -10,6 +10,7 @@ import { ensureLayout, type GmanLayout } from "../runtime/paths.ts";
 import { ensureInstallationIdentity } from "./identity.ts";
 import { setDeliveryTarget } from "../delivery/state.ts";
 import { readVerdict, type CompatKey } from "./compat.ts";
+import { RECORDER_VERSION } from "../cli/version.ts";
 import { HealthChannel, journalWritable, readFinalFactsSnapshot, finalSnapshotUsable, FINAL_SNAPSHOT_MAX_AGE_MS, type DaemonFactsSource, type HealthPostFetcher } from "./channel.ts";
 import type { AgentAdapter } from "../adapter/registry.ts";
 
@@ -70,7 +71,7 @@ function makeFake(tmp: string, name: string): Fake {
   return fake as Fake;
 }
 
-const compatKey = (): CompatKey => ({ origin: ORIGIN, recorderVersion: "0.1.0", own: { activity: "gman.activity.v1", envelope: "0.5.0", health: "gman.health.v1" } });
+const compatKey = (): CompatKey => ({ origin: ORIGIN, recorderVersion: RECORDER_VERSION, own: { activity: "gman.activity.v1", envelope: "0.5.0", health: "gman.health.v1" } });
 
 let passed = 0;
 async function check(name: string, fn: () => Promise<void>) {
