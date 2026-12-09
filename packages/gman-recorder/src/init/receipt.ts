@@ -2,6 +2,7 @@
 // stripped gman.activity.v1 records (the same files `gman open` reads).
 import { summarize, timeOf, byTime } from "./viewer.ts";
 import { checksAfterLastEdit, checksText, commandCategory, exitCode, recordsChecks, type ChecksResult } from "../../../gman-activity-core/src/checks.ts";
+import { RISK_FLAGS, riskFlagsOf, riskText, type RiskFlag } from "../../../gman-activity-core/src/risk.ts";
 
 const WRITE_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const SEARCH_TOOLS = new Set(["Grep", "Glob"]);
@@ -23,7 +24,16 @@ export interface Problem {
   exit_code?: number;
 }
 
-
+/** Something worth a look before merging. The same flag on the same target is one entry. */
+export interface Review {
+  flag: RiskFlag;
+  /** The file, for edits. Shell commands have none: their text isn't recorded. */
+  target?: string;
+  at: string | null;
+  times: number;
+  /** Every one of those calls failed. */
+  failed: boolean;
+}
 
 export interface Receipt {
   session_id: string;
@@ -34,6 +44,8 @@ export interface Receipt {
   elapsed_ms: number | null;
   cost_usd: number;
   tool_calls: number;
+  /** Most serious kind first, then by time. Calls that were denied or cancelled never ran, so they aren't here. */
+  review: Review[];
   /** Calls that ran and went wrong. */
   failed: Problem[];
   /** Calls that never finished: interrupted, denied or cancelled. */
@@ -70,6 +82,7 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
   const summary = summarize(sessionId, acts);
   const failed: Problem[] = [];
   const stopped: Problem[] = [];
+  const review: Review[] = [];
   const changed: Receipt["changed"] = [];
   let unnamedEdits = 0;
   const read: string[] = [];
@@ -84,6 +97,17 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
       const name: string = a.tool.name;
       const target = a.tool.target;
       const problem = problemOf(a);
+      if (a.execution_status !== "denied" && a.execution_status !== "cancelled") {
+        const bad = problem !== null;
+        for (const flag of riskFlagsOf(a.tool.flags)) {
+          const file = realPath(target) ? target : undefined;
+          const same = review.find((x) => x.flag === flag && x.target === file);
+          if (same) {
+            same.times++;
+            same.failed &&= bad;
+          } else review.push({ flag, ...(file ? { target: file } : {}), at: timeOf(a), times: 1, failed: bad });
+        }
+      }
       if (problem) {
         (problem.kind === "failed" ? failed : stopped).push({
           at: timeOf(a),
@@ -107,6 +131,7 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
     if (t === "subagent.summary") subagents.push({ type: a.subagent?.agent_type ?? "subagent", ...(a.subagent?.duration_ms != null ? { duration_ms: a.subagent.duration_ms } : {}), ...(a.subagent?.total_tool_uses != null ? { tool_calls: a.subagent.total_tool_uses } : {}) });
     if (t === "subagent.lifecycle" && a.subagent?.phase === "start") lifecycleStarts.push(a.subagent?.agent_type ?? "subagent");
   }
+  review.sort((x, y) => RISK_FLAGS.indexOf(x.flag) - RISK_FLAGS.indexOf(y.flag)); // stable: time order within a flag
   // Subagents that ended without a summary still count, by their start.
   for (const s of subagents) {
     const i = lifecycleStarts.indexOf(s.type);
@@ -136,6 +161,7 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
     elapsed_ms: Number.isFinite(first) && Number.isFinite(last) ? last - first : null,
     cost_usd: summary.cost_usd,
     tool_calls: summary.tool_calls,
+    review,
     failed,
     stopped,
     changed,
@@ -215,6 +241,9 @@ const problemText = (p: Problem) => {
   return p.outcome === "failed" ? what : `${what} ${p.outcome}`;
 };
 
+/** "force push ×2", "edit CI config  .github/workflows/ci.yml", "force push (failed)". */
+const reviewText = (v: Review, file = (s: string) => s): string =>
+  [riskText(v.flag) + (v.times > 1 ? ` ×${v.times}` : ""), v.target ? file(v.target) : "", v.failed ? "(failed)" : ""].filter(Boolean).join(" ");
 
 export interface Style {
   bold: (s: string) => string;
@@ -251,7 +280,7 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
 
   const out: string[] = [""];
   const failures = r.failed.length || r.stopped.length;
-  const head = [failures ? st.red(problemPhrase(r)) : problemPhrase(r), changedPhrase(r)];
+  const head = [...(r.review.length ? [st.red(`${r.review.length} to review`)] : []), failures ? st.red(problemPhrase(r)) : problemPhrase(r), changedPhrase(r)];
   if (r.checks && !recording) head.push(r.checks.state === "passed" ? st.green(checksText(r.checks)) : st.red(checksText(r.checks)));
   if (recording) {
     out.push(notDone(r, inv, st, now, "")![0]);
@@ -263,6 +292,9 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
   }
   out.push("");
 
+  const review = capped(r.review);
+  review.shown.forEach((v, i) => out.push(`${i === 0 ? label("Review") : cont}${clock(v.at)}  ${st.red(reviewText(v))}`));
+  if (review.more) out.push(`${cont}+${review.more} more`);
   for (const [heading, list] of [["Failed", r.failed], ["Stopped", r.stopped]] as const) {
     const { shown, more } = capped(list);
     shown.forEach((p, i) => {
@@ -309,6 +341,7 @@ export function renderMarkdown(r: Receipt, inv: string, now = Date.now()): strin
   const head = ["**Agent session**", "Claude Code", ...r.model.models.map(modelName), elapsed(r.elapsed_ms), r.model.calls ? money(r.cost_usd) : ""].filter(Boolean).join(" · ");
   const row = (p: Problem) => `${[p.tool, p.target ? `\`${p.target}\`` : "", commandLabel(p)].filter(Boolean).join(" ")}${p.outcome === "failed" ? "" : ` (${p.outcome})`} at ${clock(p.at)}`;
   const lines = [head];
+  if (r.review.length) lines.push(`- **Review:** ${capList(r.review.map((v) => `${reviewText(v, (f) => `\`${f}\``)} at ${clock(v.at)}`))}`);
   if (r.failed.length) lines.push(`- Failed: ${capList(r.failed.map(row))}`);
   if (r.stopped.length) lines.push(`- Stopped: ${capList(r.stopped.map(row))}`);
   const edits = r.changed.map((c) => `\`${c.file}\` (${c.verb})`);

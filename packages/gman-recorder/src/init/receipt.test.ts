@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildReceipt, renderReceipt, renderMarkdown, modelName, clock, ANSI, PLAIN } from "./receipt.ts";
-import { summarize, byTime } from "./viewer.ts";
+import { summarize, byTime, renderHtml } from "./viewer.ts";
 import { renderChecks, scopeCheck, type Check } from "./doctor.ts";
 import { ensureLayout } from "../runtime/paths.ts";
 import { defaultRegistry } from "../adapter/registry.ts";
@@ -154,6 +154,30 @@ ok(md.includes(`- Stopped: Bash (interrupted) at ${clock(at(6))}, Write \`secret
 ok(md.includes("- Changed: `calc.py` (edited), `summary.md` (written)"), "PR note changes");
 ok(md.includes("- 9 tool calls, 4 model calls, 1 subagent") && md.endsWith("<sub>Recorded by GMAN</sub>"), "PR note counts and signature");
 ok(!/metadata|recogni[sz]ed/i.test(md), "PR note carries no disclaimers");
+
+// Risk flags: what to look at first.
+{
+  const flagged = [
+    act("session.start", 0, { session: { session_source: "startup", cwd_present: true, duplicates_collapsed: 0 } }),
+    llm(1, 0.001),
+    tool(2, "Edit", "success", { target: ".github/workflows/ci.yml", flags: ["edits_ci"] }),
+    tool(3, "Edit", "success", { target: ".github/workflows/ci.yml", flags: ["edits_ci"] }),
+    tool(4, "Bash", "failure", { error_kind: "tool_error", flags: ["force_push"] }),
+    tool(5, "Bash", "success", { flags: ["deletes_files", "not_a_flag_yet"] }),
+    tool(6, "Write", "denied", { target: ".env", flags: ["edits_secrets"] }),
+  ];
+  const v = buildReceipt("s-f", flagged, LATER);
+  assert.deepStrictEqual(v.review.map((x) => [x.flag, x.target ?? null, x.times, x.failed]), [["deletes_files", null, 1, false], ["force_push", null, 1, true], ["edits_ci", ".github/workflows/ci.yml", 2, false]]);
+  n++;
+  const t = renderReceipt(v, "gman", PLAIN, LATER);
+  ok(t[2].startsWith("3 to review · "), "the headline leads with how many things to review");
+  ok(t.findIndex((l) => l.includes("Review ")) < t.findIndex((l) => l.includes("Failed ")), "review comes before failures");
+  ok(t.some((l) => l.endsWith("edit CI config ×2 .github/workflows/ci.yml")) && t.some((l) => l.endsWith("force push (failed)")), "rows name the action, the file, repeats and failure");
+  ok(!t.join("\n").includes("secrets"), "a denied call never ran, so it isn't up for review");
+  ok(renderMarkdown(v, "gman", LATER)[1].startsWith("- **Review:** recursive delete at "), "PR note: review comes first");
+  ok(renderHtml(summarize("s-f", flagged), flagged).includes('<span class="flag">recursive delete</span>'), "the timeline marks flagged calls");
+  ok(r.review.length === 0 && !text.includes("eview") && !renderMarkdown(r, "gman", LATER).join("\n").includes("Review"), "a session with no flags says nothing about review");
+}
 
 // 0.2.0 records: command category and exit code on Bash calls, and the checks after the last
 // edit. The rule itself is tested with activity-core (test/checks.test.ts); this checks that the

@@ -22,9 +22,9 @@ const RANK: Record<CommandCategory, number> = Object.fromEntries(
 const better = (a: CommandCategory | undefined, b: CommandCategory | undefined): CommandCategory | undefined =>
   a === undefined ? b : b === undefined ? a : RANK[b] < RANK[a] ? b : a;
 
-const MAX_COMMAND_CHARS = 16_384;
-const MAX_SEGMENTS = 64;
-const MAX_DEPTH = 2;
+export const MAX_COMMAND_CHARS = 16_384;
+export const MAX_SEGMENTS = 64;
+export const MAX_DEPTH = 2;
 
 interface Segment {
   text: string;
@@ -37,7 +37,7 @@ interface Segment {
  * drop heredoc bodies (`<<WORD`, `<<'WORD'`, `<<-WORD` up to the line equal to
  * WORD; leading tabs stripped for `<<-`). A here-string (`<<<`) is not a heredoc.
  */
-function splitSegments(cmd: string): Segment[] {
+export function splitSegments(cmd: string): Segment[] {
   const out: Segment[] = [];
   let cur = "";
   let q: '"' | "'" | null = null;
@@ -111,7 +111,7 @@ function splitSegments(cmd: string): Segment[] {
 }
 
 /** Whitespace-split one simple command into words, removing quotes. */
-function words(seg: string): string[] {
+export function words(seg: string): string[] {
   const out: string[] = [];
   let cur = "";
   let has = false;
@@ -147,7 +147,7 @@ function words(seg: string): string[] {
   return out;
 }
 
-const base = (w: string): string => {
+export const base = (w: string): string => {
   const i = w.lastIndexOf("/");
   return i >= 0 ? w.slice(i + 1) : w;
 };
@@ -193,7 +193,7 @@ function skipOptions(a: string[], valueOpts: ReadonlySet<string>, assignments: b
 }
 
 /** Peel wrappers that run another command. Returns the remaining words. */
-function unwrap(w: string[]): string[] {
+export function unwrap(w: string[]): string[] {
   let a = dropRedirects(w);
   for (let guard = 0; guard < 16 && a.length > 0; guard++) {
     const h = base(a[0]);

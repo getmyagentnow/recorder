@@ -7,12 +7,13 @@
 import fs from "fs";
 import path from "path";
 import http from "http";
+import os from "os";
 import { resolvePaths, DEFAULT_LIMITS, cloudForwardingEnabled, type GmanPaths, type Limits } from "../config";
 import { classifyTarget } from "../delivery/ingest-client";
 import { nodeNamespace } from "../ids";
 import { CaptureService } from "../capture/service";
 import { DEFAULT_SETTLEMENT_MS, type FinalityConfig } from "../capture/finality";
-import { makeRepoResolver, repoKeyProblem, type RepoKeyProblem } from "../capture/repo-info";
+import { gitRoot, makeRepoResolver, repoKeyProblem, type RepoKeyProblem } from "../capture/repo-info";
 import { SessionMap } from "../capture/session-map";
 import { createOtlpReceiver } from "../capture/otlp-receiver";
 import { recordTelemetryOutcome } from "../capture/receiver-outcomes";
@@ -144,6 +145,8 @@ export class Orchestrator {
         settlementMs: this.settlementMs,
         abandonmentMs: this.abandonmentMs,
         now: this.now,
+        rootFor: gitRoot,
+        home: os.homedir(),
         ...(cfg.repoFor === null
           ? {}
           : { repoFor: cfg.repoFor ?? makeRepoResolver(path.dirname(this.paths.finalityState), cfg.env ?? process.env) }),

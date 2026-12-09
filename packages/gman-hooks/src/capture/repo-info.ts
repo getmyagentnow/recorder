@@ -127,6 +127,15 @@ export function readGitFacts(cwd: string): GitFacts | undefined {
   }
 }
 
+/** Top directory of the git work tree containing `cwd`, or undefined. Never throws. */
+export function gitRoot(cwd: string): string | undefined {
+  try {
+    return path.isAbsolute(cwd) ? locate(cwd)?.root : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Why no key is available. Only a key the user set and got wrong is reported; a write failure just retries. */
 export type RepoKeyProblem = "env_key_too_short";
 

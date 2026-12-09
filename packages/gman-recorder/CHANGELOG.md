@@ -9,6 +9,11 @@ Postgres migrations are append-only, so new versions add to the schema and never
 
 ## [Unreleased]
 
+- `gman last` starts with what to review: recursive deletes, dropped database data, force pushes, discarded git
+  changes, writes outside the repo, and edits to secrets, CI or auth files. `--md` puts them at the top of the PR note
+  and `gman open` marks them in the timeline. They are worked out on your machine and kept only in the local session
+  files; records sent to GMAN cloud or your Postgres are unchanged.
+
 ## [0.2.1] - 2026-12-16
 
 - Running `init` over an older version now updates it in place. Before, it stopped with "active version ... differs".

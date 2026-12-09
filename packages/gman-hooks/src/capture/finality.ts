@@ -16,7 +16,7 @@
 // intrinsic record identity (kind:capture_id:record_index), and re-finalizing
 // yields the same deterministic event_id which the emitted set suppresses.
 
-import { ingestCapture, normalizeAll, classifyObservedEvent, isIntentionalZeroOutput, recordIdentity, toolCorrelationId, type RepoRef } from "@gman-ai/activity-core";
+import { ingestCapture, normalizeAll, classifyObservedEvent, isIntentionalZeroOutput, recordIdentity, riskFlags, toolCorrelationId, type RepoRef, type RiskFlag } from "@gman-ai/activity-core";
 import { classifyResponseCorrelation } from "./response-correlation";
 import type { CaptureSourceKind, DeliveryItem, JournalRecord } from "../types";
 
@@ -77,6 +77,10 @@ export interface FinalityConfig {
    * session.start activity as session.repo.
    */
   repoFor?: (cwd: string) => RepoRef | undefined;
+  /** Top of the git work tree containing a tool call's cwd, for the "outside the repo" flag. */
+  rootFor?: (cwd: string) => string | undefined;
+  /** The user's home directory, to resolve `~` in commands. */
+  home?: string;
   /** Clock for repoFor's freshness check. Default Date.now. */
   now?: () => number;
 }
@@ -444,6 +448,10 @@ export class FinalityEngine {
           const repo = this.repoForSession(records, session.source.source_session_id);
           if (repo) activity.session.repo = repo;
         }
+        if (activity.activity_type === "tool.call" && activity.tool) {
+          const flags = this.flagsFor(records, activity.correlation.tool_use_id);
+          if (flags.length > 0) activity.tool.flags = flags;
+        }
         out.push({
           event_id: eid,
           session_id: session.source.source_session_id,
@@ -479,6 +487,21 @@ export class FinalityEngine {
       if (repo) return repo;
     }
     return undefined;
+  }
+
+  /** Risk flags for a tool call, from the first hook record that carries its input (the pre hook when there is one). */
+  private flagsFor(records: any[], toolUseId: string | undefined): RiskFlag[] {
+    const own = records.filter((r) => r.kind === "hook" && toolUseId !== undefined && r.payload?.tool_use_id === toolUseId && r.payload?.tool_input);
+    const rec = own.find((r) => r.event_name === "PreToolUse") ?? own[0];
+    if (!rec) return [];
+    const cwd = typeof rec.payload.cwd === "string" && rec.payload.cwd.length > 0 ? (rec.payload.cwd as string) : undefined;
+    let root: string | undefined;
+    try {
+      root = cwd ? this.cfg.rootFor?.(cwd) : undefined;
+    } catch {
+      /* the repo root is optional */
+    }
+    return riskFlags(rec.payload.tool_name, rec.payload.tool_input, { cwd, root, home: this.cfg.home });
   }
 
   /** True iff a hook record for this provider session has been journaled. */
