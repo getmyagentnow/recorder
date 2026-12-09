@@ -9,6 +9,10 @@ Postgres migrations are append-only, so new versions add to the schema and never
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-09
+
+- GMAN cloud: records are sent up to 100 per request instead of one, so a busy session reaches the cockpit much
+  sooner. With a gateway that doesn't take batches, the recorder sends records one at a time as before.
 - `gman last` and `--md` show what kind of command failed and how it exited ("script · exit 127"), and whether a
   test, typecheck or build ran after the last file edit ("tests and build passed after the last edit", "untested
   after the last edit"). Sessions recorded before 0.2.0 read as before.

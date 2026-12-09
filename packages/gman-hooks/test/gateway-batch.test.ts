@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BATCH_RECHECK_MS, DeliveryWorker, DurableOutbox, GatewaySink, chunkForBatch } from "../src";
+import { BATCH_RECHECK_MS, DeliveryWorker, DurableOutbox, GATEWAY_BATCH_MIN_EVENTS, GatewaySink, chunkForBatch } from "../src";
 import type { DeliveryItem } from "../src";
 import { FakeIngest } from "./fake-ingest";
 
@@ -79,6 +79,58 @@ describe("GatewaySink batch delivery", () => {
     const r = await new GatewaySink(target, fake.fetcher).deliver([env("a"), env("b")]);
     expect(fake.posts.map((p) => p.event_id)).toEqual(["a", "b"]);
     expect(r.map((x) => x.outcome)).toEqual(["ack", "ack"]);
+  });
+});
+
+describe("GatewaySink when a batch goes wrong as a whole", () => {
+  it.each([201, 204, 302, 409, 410, 422])("a bare %i never settles the batch: each record is asked for on its own", async (status) => {
+    const fake = new FakeIngest({ batch: true, batchStatus: () => status, scriptStatus: (i) => (i === 1 ? 500 : 200) });
+    const r = await new GatewaySink(target, fake.fetcher).deliver([env("a"), env("b")]);
+    expect(r.map((x) => [x.event_id, x.outcome])).toEqual([["a", "ack"], ["b", "retry"]]);
+    expect(fake.posts.map((p) => p.event_id)).toEqual(["a"]);
+  });
+
+  it("a gateway too slow for full batches gets smaller ones until they fit, then full ones again later", async () => {
+    let now = 1_000_000;
+    const fake = new FakeIngest({ batch: true });
+    const sizes: number[] = [];
+    const slow: typeof fake.fetcher = async (url, init) => {
+      const n = JSON.parse(init.body).events.length;
+      sizes.push(n);
+      if (n > 30) throw new Error("timeout");
+      return fake.fetcher(url, init);
+    };
+    const sink = new GatewaySink(target, slow, undefined, { now: () => now });
+    const records = ids(100).map((x) => env(x));
+    expect((await sink.deliver(records)).every((x) => x.outcome === "retry" && x.reason === "timeout")).toBe(true);
+    let r = await sink.deliver(records);
+    for (let i = 0; i < 3 && r.some((x) => x.outcome === "retry"); i++) r = await sink.deliver(records);
+    expect(r).toHaveLength(100);
+    expect(r.every((x) => x.outcome === "ack" || x.outcome === "duplicate")).toBe(true);
+    expect(fake.posts).toHaveLength(100);
+    expect(sizes.slice(-4)).toEqual([25, 25, 25, 25]);
+
+    now += BATCH_RECHECK_MS;
+    sizes.length = 0;
+    await sink.deliver(records);
+    expect(sizes[0]).toBe(100);
+  });
+});
+
+describe("GatewaySink through an outage", () => {
+  it("timeouts stop shrinking batches at the floor", async () => {
+    let down = true;
+    const fake = new FakeIngest({ batch: true });
+    const fetcher: typeof fake.fetcher = async (url, init) => {
+      if (down) throw new Error("timeout");
+      return fake.fetcher(url, init);
+    };
+    const sink = new GatewaySink(target, fetcher, undefined, { now: () => 1_000_000 });
+    const records = ids(20).map((x) => env(x));
+    for (let i = 0; i < 10; i++) await sink.deliver(records);
+    down = false;
+    expect((await sink.deliver(records)).every((x) => x.outcome === "ack")).toBe(true);
+    expect(fake.batches.map((b) => b.length)).toEqual(Array(20 / GATEWAY_BATCH_MIN_EVENTS).fill(GATEWAY_BATCH_MIN_EVENTS));
   });
 });
 
