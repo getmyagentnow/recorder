@@ -38,6 +38,13 @@ const KEY2 = "gman_dev_sk_" + "2".repeat(32);
 const SID = "8f0c2a7e-1b2c-4d5e-9f60-718293a4b5c6";
 const item = (id: string) => ({ event_id: id, session_id: SID, activity: { event_id: id, activity_type: "tool.call" }, source_offsets: [0] });
 
+/** Answers like the gateway: the batch route acks every record with a per-item result. */
+const gatewayOk = async (url: string, init: { body: string }) => {
+  if (!url.endsWith("/v1/dev/ingest/batch")) return { status: 200 };
+  const { events } = JSON.parse(init.body) as { events: Array<{ payload: { event_id: string } }> };
+  return { status: 200, body: JSON.stringify({ results: events.map((e, index) => ({ index, event_id: e.payload.event_id, status: "accepted" })) }) };
+};
+
 function ctxFor(L: GmanLayout, env: Record<string, string> = {}, io: Partial<CliIO> = {}) {
   const out: string[] = [];
   const err: string[] = [];
@@ -64,13 +71,14 @@ export const run = async () => {
       const posts: string[] = [];
       const fetcher = async (url: string) => {
         posts.push(url);
-        return { status: 200 };
+        return { status: 200, body: JSON.stringify({ results: [{ index: 0, event_id: "e1", status: "accepted" }] }) };
       };
       const orch = new Orchestrator({ paths: capturePaths(L), delivery, fetcher, env: {} });
       orch.capture.outbox.enqueue(item("e1"), 0);
       await orch.worker!.pump(0);
-      assert.deepStrictEqual(posts, ["https://gw.example/v1/dev/ingest"]);
+      assert.deepStrictEqual(posts, ["https://gw.example/v1/dev/ingest/batch"]);
       assert.strictEqual(orch.worker!.snapshot().paused, false);
+      assert.strictEqual(orch.worker!.snapshot().delivered, 1);
     });
 
     await check("control: the same external target without consent still never posts (gate intact)", async () => {
@@ -106,7 +114,7 @@ export const run = async () => {
       login(L, KEY2);
       const d2 = resolveRecorderDelivery(L, {}) as any;
       assert.notStrictEqual(d2.credentialId, d1.credentialId);
-      const w2 = new DeliveryWorker({ outbox, target: d2.target, fetcher: async () => ({ status: 200 }), rand: () => 0.5, stateFile, credentialId: d2.credentialId, env });
+      const w2 = new DeliveryWorker({ outbox, target: d2.target, fetcher: gatewayOk, rand: () => 0.5, stateFile, credentialId: d2.credentialId, env });
       assert.strictEqual(w2.snapshot().paused, false, "new key resumes");
       await w2.pump(0);
       assert.strictEqual(w2.pendingCount(), 0);

@@ -91,7 +91,7 @@ back. Views for a session timeline, per-session totals and tool failures come wi
 ## Sending sessions to GMAN cloud (optional)
 
 Create a key at https://getmyagentnow.com/cockpit/dev/keys, then run `gman init --cloud` and paste it.
-`gman status` prints the link to each session.
+`gman status` prints the link to your latest session.
 
 ## Security and license
 
