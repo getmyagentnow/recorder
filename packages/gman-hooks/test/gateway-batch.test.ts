@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BATCH_RECHECK_MS, DeliveryWorker, DurableOutbox, GATEWAY_BATCH_MIN_EVENTS, GatewaySink, chunkForBatch } from "../src";
+import { BATCH_RECHECK_MS, DeliveryWorker, DurableOutbox, GatewaySink, chunkForBatch } from "../src";
 import type { DeliveryItem } from "../src";
 import { FakeIngest } from "./fake-ingest";
 
@@ -90,47 +90,49 @@ describe("GatewaySink when a batch goes wrong as a whole", () => {
     expect(fake.posts.map((p) => p.event_id)).toEqual(["a"]);
   });
 
-  it("a gateway too slow for full batches gets smaller ones until they fit, then full ones again later", async () => {
-    let now = 1_000_000;
-    const fake = new FakeIngest({ batch: true });
+  /** Cuts off any request carrying more than `max` records, the way `how` says. */
+  function cutting(fake: FakeIngest, max: () => number, how: "timeout" | "reset" | number) {
     const sizes: number[] = [];
-    const slow: typeof fake.fetcher = async (url, init) => {
+    const fetcher: typeof fake.fetcher = async (url, init) => {
       const n = JSON.parse(init.body).events.length;
       sizes.push(n);
-      if (n > 30) throw new Error("timeout");
-      return fake.fetcher(url, init);
+      if (n <= max()) return fake.fetcher(url, init);
+      if (typeof how === "number") return { status: how, body: "<html>" };
+      throw new Error(how === "timeout" ? "timeout" : "ECONNRESET");
     };
-    const sink = new GatewaySink(target, slow, undefined, { now: () => now });
-    const records = ids(100).map((x) => env(x));
-    expect((await sink.deliver(records)).every((x) => x.outcome === "retry" && x.reason === "timeout")).toBe(true);
-    let r = await sink.deliver(records);
-    for (let i = 0; i < 3 && r.some((x) => x.outcome === "retry"); i++) r = await sink.deliver(records);
-    expect(r).toHaveLength(100);
-    expect(r.every((x) => x.outcome === "ack" || x.outcome === "duplicate")).toBe(true);
-    expect(fake.posts).toHaveLength(100);
-    expect(sizes.slice(-4)).toEqual([25, 25, 25, 25]);
+    return { sizes, fetcher };
+  }
 
-    now += BATCH_RECHECK_MS;
-    sizes.length = 0;
-    await sink.deliver(records);
-    expect(sizes[0]).toBe(100);
-  });
-});
-
-describe("GatewaySink through an outage", () => {
-  it("timeouts stop shrinking batches at the floor", async () => {
-    let down = true;
+  it.each(["timeout", "reset", 408, 502, 504] as const)("a backlog drains through something that cuts off large requests (%s)", async (how) => {
     const fake = new FakeIngest({ batch: true });
-    const fetcher: typeof fake.fetcher = async (url, init) => {
-      if (down) throw new Error("timeout");
-      return fake.fetcher(url, init);
-    };
-    const sink = new GatewaySink(target, fetcher, undefined, { now: () => 1_000_000 });
-    const records = ids(20).map((x) => env(x));
-    for (let i = 0; i < 10; i++) await sink.deliver(records);
-    down = false;
-    expect((await sink.deliver(records)).every((x) => x.outcome === "ack")).toBe(true);
-    expect(fake.batches.map((b) => b.length)).toEqual(Array(20 / GATEWAY_BATCH_MIN_EVENTS).fill(GATEWAY_BATCH_MIN_EVENTS));
+    const { sizes, fetcher } = cutting(fake, () => 30, how);
+    const outbox = new DurableOutbox(path.join(dir, "outbox"));
+    for (const id of ids(400)) outbox.enqueue(item(id), 0);
+    const worker = new DeliveryWorker({ outbox, sink: new GatewaySink(target, fetcher), rand: () => 0.5, stateFile: path.join(dir, "w.json") });
+    for (let t = 0; t < 10 && worker.pendingCount() > 0; t++) await worker.pump(t * 60_000);
+    expect(worker.pendingCount()).toBe(0);
+    expect(worker.snapshot().quarantined).toBe(0);
+    expect(fake.posts).toHaveLength(400);
+    expect(sizes.length).toBeLessThan(40); // batches, not one request per record
+  });
+
+  it("an outage shrinks batches to one record at most, and they grow back to full once requests go through", async () => {
+    let max = 0;
+    const fake = new FakeIngest({ batch: true });
+    const { sizes, fetcher } = cutting(fake, () => max, "reset");
+    const sink = new GatewaySink(target, fetcher);
+    for (let i = 0; i < 12; i++) {
+      const r = await sink.deliver(ids(100).map((x) => env(x)));
+      expect(r).toHaveLength(100);
+      expect(r.every((x) => x.outcome === "retry" && x.reason === "network_error")).toBe(true);
+    }
+    expect(sizes).toHaveLength(12); // one failed request per call, not one per chunk
+    expect(sizes[11]).toBe(1);
+    max = 100;
+    for (let i = 0; i < 4; i++) await sink.deliver(ids(100, `r${i}-`).map((x) => env(x)));
+    sizes.length = 0;
+    for (let i = 0; i < 12; i++) await sink.deliver(ids(100, `s${i}-`).map((x) => env(x)));
+    expect(sizes[sizes.length - 1]).toBe(100);
   });
 });
 

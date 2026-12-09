@@ -14,9 +14,9 @@ const OUTCOME = { acknowledged: "ack", quarantine: "reject", pause_worker: "paus
 /** Gateway batch limits (mirrors services/gateway BATCH_MAX_EVENTS / BATCH_MAX_BYTES, with headroom on bytes). */
 export const GATEWAY_BATCH_MAX_EVENTS = 100;
 export const GATEWAY_BATCH_MAX_BYTES = 900 * 1024;
-/** Timeouts never shrink a batch below this: an outage times out too, and the backlog after it still has to move. */
-export const GATEWAY_BATCH_MIN_EVENTS = 5;
-/** How long to keep using single posts (no batch route) or smaller batches (timeouts) before trying full ones again. */
+/** Full batches in a row that must go through before trying twice the size again. */
+const GROW_AFTER = 4;
+/** After the gateway shows it has no batch route, how long to use single posts before trying again. */
 export const BATCH_RECHECK_MS = 10 * 60 * 1000;
 
 /** Per-item batch status -> sink outcome. Unknown statuses retry rather than discard data. */
@@ -73,9 +73,15 @@ export class GatewaySink implements ActivitySink {
   private readonly now: () => number;
   /** Until this time, deliver one record per POST (the gateway lacks the batch route). */
   private singleUntilMs = 0;
-  /** Records per request. Halved when a batch times out: resending the same size could time out forever. */
+  /**
+   * Records per request. Halved when a request dies without an answer from the gateway (a
+   * timeout, a dropped connection, a proxy giving up), because the same size could be cut off
+   * every time. Doubled again as batches go through, so an outage doesn't leave it small.
+   */
   private batchSize = GATEWAY_BATCH_MAX_EVENTS;
-  private smallerUntilMs = 0;
+  private streak = 0;
+  /** The latest batch request was cut off. */
+  private cutOff = false;
 
   constructor(
     private readonly target: IngestTarget,
@@ -91,17 +97,22 @@ export class GatewaySink implements ActivitySink {
 
   async deliver(batch: readonly ActivityEnvelope[]): Promise<SinkResult[]> {
     const out: SinkResult[] = [];
-    if (this.now() >= this.smallerUntilMs) this.batchSize = GATEWAY_BATCH_MAX_EVENTS;
-    const size = this.batchSize;
-    for (const chunk of chunkForBatch(batch, size)) {
-      const results = this.now() < this.singleUntilMs ? await this.deliverSingly(chunk) : await this.deliverBatch(chunk, size);
+    this.cutOff = false;
+    for (const chunk of chunkForBatch(batch, this.batchSize)) {
+      const results = this.now() < this.singleUntilMs ? await this.deliverSingly(chunk) : await this.deliverBatch(chunk);
       out.push(...results);
       if (results.some((r) => r.outcome === "pause") || results.length < chunk.length) break;
+      if (this.cutOff) {
+        // Leave the rest for a later, smaller request.
+        const { reason } = results[0];
+        for (const e of batch.slice(out.length)) out.push({ event_id: e.event_id, outcome: "retry", reason });
+        break;
+      }
     }
     return out;
   }
 
-  private async deliverBatch(chunk: readonly ActivityEnvelope[], size: number): Promise<SinkResult[]> {
+  private async deliverBatch(chunk: readonly ActivityEnvelope[]): Promise<SinkResult[]> {
     const res = await postBatch(this.target, chunk.map(toPost), this.fetcher, this.env);
     const s = res.status;
     if (s === 404 || s === 405 || s === 413) {
@@ -112,6 +123,10 @@ export class GatewaySink implements ActivitySink {
     if (s === 200) {
       const parsed = parseItems(res.body);
       if (parsed) {
+        if (chunk.length >= this.batchSize && ++this.streak >= GROW_AFTER) {
+          this.batchSize = Math.min(GATEWAY_BATCH_MAX_EVENTS, this.batchSize * 2);
+          this.streak = 0;
+        }
         return chunk.map((e, i) => {
           const status = parsed.get(i);
           const m = status !== undefined ? ITEM[status] : undefined;
@@ -120,9 +135,10 @@ export class GatewaySink implements ActivitySink {
       }
       return chunk.map((e) => ({ event_id: e.event_id, outcome: "retry" as const, reason: "batch_unreadable_reply" }));
     }
-    if (res.timeout) {
-      this.batchSize = Math.max(GATEWAY_BATCH_MIN_EVENTS, Math.floor(size / 2));
-      this.smallerUntilMs = this.now() + BATCH_RECHECK_MS;
+    if (res.timeout || res.networkError || s === 408 || s === 502 || s === 504) {
+      this.batchSize = Math.max(1, Math.floor(this.batchSize / 2));
+      this.streak = 0;
+      this.cutOff = true;
     }
     // Whole-request answers (gate, network, 401/403, typed 409, 429, 5xx) apply to every record.
     const c = classifyResponse({ status: s, headers: res.headers, networkError: res.networkError, timeout: res.timeout, gateBlocked: res.gateBlocked, code: typedCode(res.body) });
