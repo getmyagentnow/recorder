@@ -14,8 +14,8 @@ in any order.
   appear; file tools carry a project-relative path or a file name. Remaining strings are length-capped and redacted if
   they look like secrets.
 - `riskFlags` (`src/normalize/risk-flags.ts`, table-tested in `test/risk-flags.test.ts`) says why a tool call is worth
-  a look. The recorder puts the result in `tool.flags` in local session files; `withoutRiskFlags` is applied for every
-  other sink.
+  a look. The recorder queues the result beside the record and adds it as `tool.flags` (`withRiskFlags`) only to what it
+  writes to local session files.
 - Bash calls carry `tool.command_category`, classified from the command text by `src/normalize/command-category.ts`
   (table-tested in `test/command-category.test.ts`), and `tool.exit_code` when Claude Code reported one and it is the
   status of the command the category describes. The command text itself stays out.

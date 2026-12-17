@@ -147,7 +147,7 @@ export function repoPaths(cwd: string): RepoPaths | undefined {
     return {
       root: here.root,
       inRepo: (abs) => {
-        let dir = path.dirname(abs);
+        let dir = abs; // may itself be the link, or another worktree
         let at = real(dir);
         for (let i = 0; at === undefined && i < MAX_DEPTH; i++) at = real((dir = path.dirname(dir)));
         const there = at === undefined ? undefined : locate(at);

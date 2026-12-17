@@ -51,6 +51,26 @@ const FLAGGED: Array<[string, RiskFlag[]]> = [
   ["cd ~/other && echo x > a.txt", ["writes_outside_repo"]],
   ["redis-cli -h db -p 6379 flushdb", ["drops_data"]],
   ["git push -f; rm -rf src", ["deletes_files", "force_push"]],
+  ["find . -type f ! -path '*/node_modules/*' -delete", ["deletes_files"]],
+  ["find src -type f -not -path '*/dist/*' -delete", ["deletes_files"]],
+  ["find . -path ./node_modules -prune -o -type f -delete", ["deletes_files"]],
+  ["find . \\( -name src -o -name build \\) -exec rm -rf {} +", ["deletes_files"]],
+  ["find . ! \\( -name dist -o -name build \\) -delete", ["deletes_files"]],
+  ["pnpm exec rimraf src", ["deletes_files"]],
+  ["rm -rf src package-lock.json", ["deletes_files"]],
+  ["rm -rf package-lock.json", ["deletes_files"]],
+  ["rm -rf \"${DIR:-src}\"", ["deletes_files"]],
+  ["function clean { rm -rf src; }", ["deletes_files"]],
+  ["cp ci.yml .github/workflows/", ["edits_ci"]],
+  ["cp ci.yml .github/workflows", ["edits_ci"]],
+  ["cp ~/secrets/.env .", ["edits_secrets"]],
+  ["cp a.ts .env infra/", ["edits_secrets"]],
+  ["mv tool ~/.local/bin/", ["writes_outside_repo"]],
+  ["ln -sf $PWD/x ~/.local/bin/x", ["writes_outside_repo"]],
+  ["perl -pi -e 's/a/b/' .github/workflows/ci.yml", ["edits_ci"]],
+  ["mysql app -e\"DROP TABLE users\"", ["drops_data"]],
+  ["psql app <<'SQL'\n\\timing\nTRUNCATE orders;\nSQL", ["drops_data"]],
+  ["git checkout src/a.ts", ["discards_git_work"]],
   ["npm run build && \\\n  git push --force origin main", ["force_push"]],
   ["# don't keep the old tree\nrm -rf src/legacy", ["deletes_files"]],
   ["for d in src/a src/b; do rm -rf \"$d\"; done", ["deletes_files"]],
@@ -124,6 +144,28 @@ const QUIET = [
   "docker exec app rm -rf /app/cache",
   "docker compose down",
   "git worktree remove --force /tmp/wt",
+  "npm uninstall rimraf",
+  "npm ls rimraf",
+  "npm view rimraf version",
+  "npm update rimraf",
+  "pnpm rm rimraf",
+  "npm --prefix web install rimraf",
+  "pnpm --filter web add rimraf",
+  "npx rimraf --version",
+  "command -v rimraf",
+  "pnpm exec rimraf dist",
+  "rm -rf node_modules package-lock.json && npm i",
+  "rm -rf node_modules yarn.lock",
+  "rm -rf \"${TMPDIR:-/tmp}/build-x\"",
+  "rm -rf .next* dist-* .eslintcache",
+  "find . -name node_modules -prune -exec rm -rf {} +",
+  "find . \\( -name dist -o -name build \\) -prune -exec rm -rf {} +",
+  "find . -name .git -prune -o -name '*.pyc' -delete",
+  "cp a.ts b.ts",
+  "cp -r src/a src/b",
+  "git clean -fdX",
+  "git checkout release/1.2",
+  "psql app -c \"update x set note='drop table y'\"",
   "echo $((1 > 2))",
   "if [[ $a > b ]]; then echo x; fi",
   "npm install rimraf prisma",
@@ -186,6 +228,8 @@ describe("riskFlags on file edits", () => {
     ["/home/u/app/spec/auth_spec.rb", []],
     ["/home/u/app/src/__mocks__/auth.ts", []],
     ["/home/u/app/src/auth.service.ts", ["edits_auth"]],
+    ["/home/u/app/e2e/auth.setup.ts", []],
+    ["/home/u/app/src/auth.stories.tsx", []],
   ])("%s", (p, want) => expect(edit(p)).toEqual(want));
 
   it("needs a known repo root to call anything outside", () => expect(edit("/srv/x.ts", { cwd: "/home/u/notes", root: undefined as never, home: "/home/u" })).toEqual([]));
@@ -209,12 +253,12 @@ describe("the flags field", () => {
       ">a/".repeat(21_000), "> ".repeat(32_000), "((".repeat(32_000), "$((".repeat(21_000), "$(".repeat(32_000), "`".repeat(64_000), "\"$(".repeat(21_000),
       "${".repeat(32_000), "<<E ".repeat(16_000) + "\n".repeat(1000), "(a=1;".repeat(13_000), `${Array.from({ length: 3000 }, (_, i) => `v${i}=1`).join(";")};${"(x);".repeat(9000)}`,
       "tee " + "a ".repeat(32_000), `rm -rf ${"{a,".repeat(20_000)}`, `rm -rf ${"a/".repeat(32_000)}`, "psql " + "delete from ".repeat(5400), "psql " + "drop ".repeat(13_000), `find ${"-name a ".repeat(8000)}-delete`,
-      "eval ".repeat(13_000), "bash -c ".repeat(8000), "xargs rm ".repeat(7000), "ssh ".repeat(16_000), "sudo ".repeat(13_000),
+      "eval ".repeat(13_000), "bash -c ".repeat(8000), "xargs rm ".repeat(7000), "ssh ".repeat(16_000), "eval $(".repeat(9000), "ssh h $(".repeat(8000), "! ".repeat(32_000), "{ ".repeat(32_000), "sudo ".repeat(13_000),
     ];
     for (const c of hostile) {
       const t = performance.now();
       bash(c);
-      expect(performance.now() - t, c.slice(0, 40)).toBeLessThan(1000);
+      expect(performance.now() - t, c.slice(0, 40)).toBeLessThan(500);
     }
   });
   it("keeps the flags found before a limit", () => {

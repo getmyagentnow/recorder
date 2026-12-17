@@ -77,6 +77,7 @@ it("the same repository reached by a symlink or another worktree isn't outside",
     const r = repoPaths(from)!;
     expect(r.root).toBe(from);
     for (const to of [app, wt, path.join(dir, "link")]) expect(r.inRepo(path.join(to, "src/new/deep/a.ts"))).toBe("/src/new/deep/a.ts");
+    for (const to of [app, wt, path.join(dir, "link")]) expect(r.inRepo(to)).toBe("/");
     expect(r.inRepo(path.join(dir, "other/a.ts"))).toBeUndefined();
     expect(r.inRepo(path.join(dir, "loose.ts"))).toBeUndefined();
   }
