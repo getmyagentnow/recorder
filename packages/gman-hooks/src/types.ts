@@ -1,4 +1,5 @@
 // Shared types. No I/O here.
+import type { RiskFlag } from "@gman-ai/activity-core";
 
 /** Source of a captured record. */
 export type CaptureSourceKind = "hook" | "otlp-logs" | "otlp-traces";
@@ -42,6 +43,8 @@ export interface DeliveryItem {
   session_id: string; // mapped GMAN v4 UUID
   /** The finalized canonical activity (gman.activity.v1), serialized. */
   activity: unknown;
+  /** Risk flags for a tool call. Beside the activity so only the local session file gets them. */
+  flags?: RiskFlag[];
   /** Journal offsets that contributed — for reconstruction/audit. */
   source_offsets: number[];
   /** Highest journal segment that contributed (terminal-index retirement — L3). */

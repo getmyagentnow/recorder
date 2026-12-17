@@ -54,7 +54,7 @@ your recorded sessions and settings stay as they are.
 | Command | What it does |
 | --- | --- |
 | `gman init [--user] [--no-otel]` | Set up this project (`--user`: all projects; `--no-otel`: hooks only). |
-| `gman last [--md \| --json]` | The latest session in your terminal: what failed, what changed, model calls and cost. `--md` prints a note for a PR description. |
+| `gman last [--md \| --json]` | The latest session in your terminal: what to review first, what failed, what changed, model calls and cost. `--md` prints a note for a PR description. |
 | `gman open [session]` | Write a session to a single HTML file and open it. |
 | `gman doctor [--verbose]` | Check hooks, telemetry, the recorder and delivery. Prints a fix for each problem and exits 1 if anything fails. |
 | `gman status` | One-screen summary. |
@@ -70,6 +70,9 @@ Activity records follow the `gman.activity.v1` contract: event types, tool names
 directory a file tool worked on (as a path relative to the project, or only the file name when it's outside the
 project), model names, token counts and cost, timings, status, subagent types, and session and tool-call ids. Shell
 commands carry their exit code and what kind of command ran (test, build, lint and so on, worked out on your machine).
+In the local session files only, a call is also flagged when it is worth a look before you merge: a recursive delete,
+dropped database data, a force push, discarded git changes, a write outside the repo, or an edit to secrets, CI or auth
+files. Deleting common build output or temp files isn't flagged. The flags are prompts to look, not a complete list of risks.
 Each session carries keyed ids for its git repository and branch; the names stay in the local files unless you set
 `GMAN_PLAIN_REPO_NAMES=1`. Each record also says which source (hook, telemetry, or both) it came from. Prompt text, file
 contents, commands, search patterns and command output are not part of them.

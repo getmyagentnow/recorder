@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import type { GmanLayout } from "../runtime/paths.ts";
+import { riskFlagsOf, riskText } from "../../../gman-activity-core/src/risk.ts";
 import { safeWriteFileAtomic, ensureSafeDir } from "../settings/atomic-write.ts";
 
 export const sessionsDir = (L: GmanLayout) => path.join(L.root, "sessions");
@@ -185,7 +186,7 @@ export function renderHtml(sum: SessionSummary, acts: any[]): string {
     .map((a) => {
       const status = a.execution_status ?? "";
       const dur = a.tool?.duration_ms ?? a.llm?.duration_ms ?? a.subagent?.duration_ms;
-      return `<tr class="s-${esc(status)}"><td class="mono">${esc(timeOf(a)?.replace("T", " ").replace("Z", "") ?? "time unknown")}</td><td>${esc(a.activity_type)}</td><td>${esc(describe(a))}</td><td>${esc(status === "not_applicable" ? "" : status)}</td><td class="num">${dur != null ? esc(Math.round(dur)) + " ms" : ""}</td><td class="ev">${esc(evidence(a))}</td></tr>`;
+      return `<tr class="s-${esc(status)}"><td class="mono">${esc(timeOf(a)?.replace("T", " ").replace("Z", "") ?? "time unknown")}</td><td>${esc(a.activity_type)}</td><td>${esc(describe(a))}${riskFlagsOf(a.tool?.flags).map((f) => ` <span class="flag">${esc(riskText(f))}</span>`).join("")}</td><td>${esc(status === "not_applicable" ? "" : status)}</td><td class="num">${dur != null ? esc(Math.round(dur)) + " ms" : ""}</td><td class="ev">${esc(evidence(a))}</td></tr>`;
     })
     .join("\n");
   const stat = (label: string, v: unknown) => `<div class="stat"><div class="v">${esc(v)}</div><div class="l">${esc(label)}</div></div>`;
@@ -209,6 +210,7 @@ h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 24px}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--bd);vertical-align:top}
 th{color:var(--mut);font-weight:500;font-size:12px}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:nowrap}
 .num{text-align:right;white-space:nowrap}.ev{color:var(--mut);font-size:12px}tr.s-failure td,tr.s-denied td{color:var(--fail)}
+.flag{border:1px solid var(--fail);color:var(--fail);border-radius:4px;padding:0 5px;font-size:12px;white-space:nowrap}
 footer{margin-top:24px;color:var(--mut);font-size:12px}
 </style></head><body>
 <h1>Claude Code session</h1>

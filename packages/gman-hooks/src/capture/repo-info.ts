@@ -127,6 +127,39 @@ export function readGitFacts(cwd: string): GitFacts | undefined {
   }
 }
 
+export interface RepoPaths {
+  /** Top directory of the work tree. */
+  root: string;
+  /** For a path not under root: its path inside the same repository, reached by a symlink or in another worktree. */
+  inRepo: (abs: string) => string | undefined;
+}
+
+const real = (p: string): string | undefined => {
+  try { return fs.realpathSync(p); } catch { return undefined; }
+};
+
+/** The git work tree containing `cwd`, or undefined. Never throws. */
+export function repoPaths(cwd: string): RepoPaths | undefined {
+  try {
+    const here = path.isAbsolute(cwd) ? locate(cwd) : undefined;
+    if (!here) return undefined;
+    const common = real(here.commonDir);
+    return {
+      root: here.root,
+      inRepo: (abs) => {
+        let dir = abs; // may itself be the link, or another worktree
+        let at = real(dir);
+        for (let i = 0; at === undefined && i < MAX_DEPTH; i++) at = real((dir = path.dirname(dir)));
+        const there = at === undefined ? undefined : locate(at);
+        if (!there || common === undefined || real(there.commonDir) !== common) return undefined;
+        return "/" + path.relative(there.root, path.join(at!, path.relative(dir, abs)));
+      },
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Why no key is available. Only a key the user set and got wrong is reported; a write failure just retries. */
 export type RepoKeyProblem = "env_key_too_short";
 

@@ -2,6 +2,7 @@
 // stripped gman.activity.v1 records (the same files `gman open` reads).
 import { summarize, timeOf, byTime } from "./viewer.ts";
 import { checksAfterLastEdit, checksText, commandCategory, exitCode, recordsChecks, type ChecksResult } from "../../../gman-activity-core/src/checks.ts";
+import { RISK_FLAGS, riskFlagsOf, riskText, type RiskFlag } from "../../../gman-activity-core/src/risk.ts";
 
 const WRITE_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const SEARCH_TOOLS = new Set(["Grep", "Glob"]);
@@ -23,7 +24,16 @@ export interface Problem {
   exit_code?: number;
 }
 
-
+/** Something worth a look before merging. The same flag on the same target is one entry. */
+export interface Review {
+  flag: RiskFlag;
+  /** The file, for edits. Shell commands have none: their text isn't recorded. */
+  target?: string;
+  at: string | null;
+  times: number;
+  /** "failed" when every one of those calls failed; "unknown" when none is known to have run and some might have. */
+  outcome: "ran" | "failed" | "unknown";
+}
 
 export interface Receipt {
   session_id: string;
@@ -34,6 +44,8 @@ export interface Receipt {
   elapsed_ms: number | null;
   cost_usd: number;
   tool_calls: number;
+  /** Most serious kind first, then by time. Calls that were denied or cancelled never ran, so they aren't here. */
+  review: Review[];
   /** Calls that ran and went wrong. */
   failed: Problem[];
   /** Calls that never finished: interrupted, denied or cancelled. */
@@ -70,6 +82,7 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
   const summary = summarize(sessionId, acts);
   const failed: Problem[] = [];
   const stopped: Problem[] = [];
+  const review: Review[] = [];
   const changed: Receipt["changed"] = [];
   let unnamedEdits = 0;
   const read: string[] = [];
@@ -84,6 +97,18 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
       const name: string = a.tool.name;
       const target = a.tool.target;
       const problem = problemOf(a);
+      if (a.execution_status !== "denied" && a.execution_status !== "cancelled") {
+        // Without telemetry, a call that was refused and one that never reported back look the same.
+        const outcome = problem ? "failed" : a.execution_status === "unknown" ? "unknown" : "ran";
+        for (const flag of riskFlagsOf(a.tool.flags)) {
+          const file = realPath(target) ? target : undefined;
+          const same = review.find((x) => x.flag === flag && x.target === file);
+          if (same) {
+            same.times++;
+            if (same.outcome !== "ran" && outcome !== "failed") same.outcome = outcome;
+          } else review.push({ flag, ...(file ? { target: file } : {}), at: timeOf(a), times: 1, outcome });
+        }
+      }
       if (problem) {
         (problem.kind === "failed" ? failed : stopped).push({
           at: timeOf(a),
@@ -107,6 +132,7 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
     if (t === "subagent.summary") subagents.push({ type: a.subagent?.agent_type ?? "subagent", ...(a.subagent?.duration_ms != null ? { duration_ms: a.subagent.duration_ms } : {}), ...(a.subagent?.total_tool_uses != null ? { tool_calls: a.subagent.total_tool_uses } : {}) });
     if (t === "subagent.lifecycle" && a.subagent?.phase === "start") lifecycleStarts.push(a.subagent?.agent_type ?? "subagent");
   }
+  review.sort((x, y) => RISK_FLAGS.indexOf(x.flag) - RISK_FLAGS.indexOf(y.flag)); // stable: time order within a flag
   // Subagents that ended without a summary still count, by their start.
   for (const s of subagents) {
     const i = lifecycleStarts.indexOf(s.type);
@@ -136,6 +162,7 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
     elapsed_ms: Number.isFinite(first) && Number.isFinite(last) ? last - first : null,
     cost_usd: summary.cost_usd,
     tool_calls: summary.tool_calls,
+    review,
     failed,
     stopped,
     changed,
@@ -215,6 +242,9 @@ const problemText = (p: Problem) => {
   return p.outcome === "failed" ? what : `${what} ${p.outcome}`;
 };
 
+/** "force push ×2", "edit CI config  .github/workflows/ci.yml", "force push (failed)". */
+const reviewText = (v: Review, file = (s: string) => s): string =>
+  [riskText(v.flag) + (v.times > 1 ? ` ×${v.times}` : ""), v.target ? file(v.target) : "", v.outcome === "failed" ? "(failed)" : v.outcome === "unknown" ? "(outcome unknown)" : ""].filter(Boolean).join(" ");
 
 export interface Style {
   bold: (s: string) => string;
@@ -242,8 +272,25 @@ function notDone(r: Receipt, inv: string, st: Style, now: number, again: string)
   return null;
 }
 
+/**
+ * Names come from whatever the session touched. Control and text-direction characters would let a
+ * file name rewrite the lines around it.
+ */
+const printable = <T>(v: T): T =>
+  typeof v === "string" ? (v.replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g, "\ufffd") as T)
+  : Array.isArray(v) ? (v.map(printable) as T)
+  : v && typeof v === "object" ? (Object.fromEntries(Object.entries(v).map(([k, x]) => [k, printable(x)])) as T)
+  : v;
+
+/** A markdown code span, fenced with more backticks than the text contains in a row. */
+function code(s: string): string {
+  const longest = Math.max(0, ...(s.match(/`+/g) ?? []).map((x) => x.length));
+  return longest === 0 ? `\`${s}\`` : `${"`".repeat(longest + 1)} ${s} ${"`".repeat(longest + 1)}`;
+}
+
 /** The terminal receipt. `inv` is how the user runs the recorder (for the commands it suggests). */
-export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = Date.now()): string[] {
+export function renderReceipt(receipt: Receipt, inv: string, st: Style = PLAIN, now = Date.now()): string[] {
+  const r = printable(receipt);
   const label = (s: string) => "  " + st.dim(s.padEnd(10));
   const cont = "  " + "".padEnd(10);
   const recording = r.state === "recording";
@@ -251,7 +298,7 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
 
   const out: string[] = [""];
   const failures = r.failed.length || r.stopped.length;
-  const head = [failures ? st.red(problemPhrase(r)) : problemPhrase(r), changedPhrase(r)];
+  const head = [...(r.review.length ? [st.red(`${r.review.length} to review`)] : []), failures ? st.red(problemPhrase(r)) : problemPhrase(r), changedPhrase(r)];
   if (r.checks && !recording) head.push(r.checks.state === "passed" ? st.green(checksText(r.checks)) : st.red(checksText(r.checks)));
   if (recording) {
     out.push(notDone(r, inv, st, now, "")![0]);
@@ -263,6 +310,9 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
   }
   out.push("");
 
+  const review = capped(r.review);
+  review.shown.forEach((v, i) => out.push(`${i === 0 ? label("Review") : cont}${clock(v.at)}  ${st.red(reviewText(v))}`));
+  if (review.more) out.push(`${cont}+${review.more} more`);
   for (const [heading, list] of [["Failed", r.failed], ["Stopped", r.stopped]] as const) {
     const { shown, more } = capped(list);
     shown.forEach((p, i) => {
@@ -303,15 +353,17 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
  * A short markdown note for a PR description or chat. A session that only started,
  * or is still going, gets the same short message as the terminal instead.
  */
-export function renderMarkdown(r: Receipt, inv: string, now = Date.now()): string[] {
+export function renderMarkdown(receipt: Receipt, inv: string, now = Date.now()): string[] {
+  const r = printable(receipt);
   const early = notDone(r, inv, PLAIN, now, `Run \`${inv} last --md\` again when the session goes quiet.`);
   if (early) return early;
   const head = ["**Agent session**", "Claude Code", ...r.model.models.map(modelName), elapsed(r.elapsed_ms), r.model.calls ? money(r.cost_usd) : ""].filter(Boolean).join(" · ");
-  const row = (p: Problem) => `${[p.tool, p.target ? `\`${p.target}\`` : "", commandLabel(p)].filter(Boolean).join(" ")}${p.outcome === "failed" ? "" : ` (${p.outcome})`} at ${clock(p.at)}`;
+  const row = (p: Problem) => `${[p.tool, p.target ? code(p.target) : "", commandLabel(p)].filter(Boolean).join(" ")}${p.outcome === "failed" ? "" : ` (${p.outcome})`} at ${clock(p.at)}`;
   const lines = [head];
+  if (r.review.length) lines.push(`- **Review:** ${capList(r.review.map((v) => `${reviewText(v, code)} at ${clock(v.at)}`))}`);
   if (r.failed.length) lines.push(`- Failed: ${capList(r.failed.map(row))}`);
   if (r.stopped.length) lines.push(`- Stopped: ${capList(r.stopped.map(row))}`);
-  const edits = r.changed.map((c) => `\`${c.file}\` (${c.verb})`);
+  const edits = r.changed.map((c) => `${code(c.file)} (${c.verb})`);
   const unnamed = r.unnamed_edits ? [`${plural(r.unnamed_edits, r.changed.length ? "more edit" : "edit", r.changed.length ? "more edits" : "edits")} without a path`] : [];
   lines.push(edits.length || unnamed.length ? `- Changed: ${[capList(edits), ...unnamed].filter(Boolean).join(", ")}` : "- No file edits");
   if (r.checks) {

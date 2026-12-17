@@ -1,6 +1,7 @@
 // Canonical gman.activity.v1 envelope — framework-neutral, metadata-only.
 import { z } from "zod";
 import { COMMAND_CATEGORIES, type CommandCategory } from "../normalize/command-category";
+import { RISK_FLAGS, type RiskFlag } from "../risk";
 
 export type ExecutionStatus =
   | "success"
@@ -84,6 +85,8 @@ export interface AgentActivityV1 {
     exit_code?: number;
     /** Shell tools only: what kind of command ran, classified on the recording machine. */
     command_category?: CommandCategory;
+    /** Local session files only: why this call is worth a look. Never in a record sent to another sink. */
+    flags?: RiskFlag[];
   };
   llm?: {
     model: string;
@@ -268,6 +271,7 @@ export const agentActivitySchema = z
         error_kind: z.enum(["tool_error", "interrupt"]).optional(),
         exit_code: z.number().int().min(0).max(255).optional(),
         command_category: z.enum(COMMAND_CATEGORIES).optional(),
+        flags: z.array(z.enum(RISK_FLAGS)).min(1).optional(),
       })
       .optional(),
     llm: z

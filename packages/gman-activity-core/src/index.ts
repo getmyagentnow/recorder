@@ -38,6 +38,8 @@ export type { NormalizeOptions } from "./normalize/pipeline";
 export { safeMetadataString, containsSecret } from "./normalize/privacy";
 export * from "./checks";
 export { withoutPlainRepoNames } from "./repo-names";
+export { RISK_FLAGS, riskFlagsOf, riskText, withRiskFlags, type RiskFlag } from "./risk";
+export { riskFlags, type RiskContext } from "./normalize/risk-flags";
 export {
   classifyObservedEvent,
   isIntentionalZeroOutput,

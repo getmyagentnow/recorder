@@ -147,7 +147,7 @@ function words(seg: string): string[] {
   return out;
 }
 
-const base = (w: string): string => {
+export const base = (w: string): string => {
   const i = w.lastIndexOf("/");
   return i >= 0 ? w.slice(i + 1) : w;
 };
@@ -193,7 +193,7 @@ function skipOptions(a: string[], valueOpts: ReadonlySet<string>, assignments: b
 }
 
 /** Peel wrappers that run another command. Returns the remaining words. */
-function unwrap(w: string[]): string[] {
+export function unwrap(w: string[]): string[] {
   let a = dropRedirects(w);
   for (let guard = 0; guard < 16 && a.length > 0; guard++) {
     const h = base(a[0]);
