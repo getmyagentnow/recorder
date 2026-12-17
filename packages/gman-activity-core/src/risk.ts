@@ -1,6 +1,6 @@
 // Actions worth a look before merging. Flags are worked out on the recording
-// machine (see normalize/risk-flags.ts) and kept in its local session files; the
-// delivery worker removes them from every record that goes anywhere else.
+// machine (see normalize/risk-flags.ts) and travel beside the record, not in it;
+// the delivery worker adds them only to what it writes to the local session files.
 
 import type { AgentActivityV1 } from "./schema/activity";
 
@@ -35,10 +35,8 @@ export function riskFlagsOf(v: unknown): RiskFlag[] {
   return Array.isArray(v) ? RISK_FLAGS.filter((f) => v.includes(f)) : [];
 }
 
-/** The record without `tool.flags`. Same object when there are none; never modifies its input. */
-export function withoutRiskFlags<T>(activity: T): T {
-  const a = activity as unknown as AgentActivityV1 | null | undefined;
-  if (a?.tool?.flags === undefined) return activity;
-  const { flags: _flags, ...tool } = a.tool;
-  return { ...a, tool } as unknown as T;
+/** A copy of a tool call with its flags, for the local session file. */
+export function withRiskFlags(activity: unknown, flags: readonly RiskFlag[] | undefined): unknown {
+  const a = activity as AgentActivityV1 | null | undefined;
+  return flags?.length && a?.tool ? { ...a, tool: { ...a.tool, flags: [...flags] } } : activity;
 }

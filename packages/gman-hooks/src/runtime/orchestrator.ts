@@ -13,7 +13,7 @@ import { classifyTarget } from "../delivery/ingest-client";
 import { nodeNamespace } from "../ids";
 import { CaptureService } from "../capture/service";
 import { DEFAULT_SETTLEMENT_MS, type FinalityConfig } from "../capture/finality";
-import { gitRoot, makeRepoResolver, repoKeyProblem, type RepoKeyProblem } from "../capture/repo-info";
+import { makeRepoResolver, repoKeyProblem, repoPaths, type RepoKeyProblem } from "../capture/repo-info";
 import { SessionMap } from "../capture/session-map";
 import { createOtlpReceiver } from "../capture/otlp-receiver";
 import { recordTelemetryOutcome } from "../capture/receiver-outcomes";
@@ -145,7 +145,7 @@ export class Orchestrator {
         settlementMs: this.settlementMs,
         abandonmentMs: this.abandonmentMs,
         now: this.now,
-        rootFor: gitRoot,
+        repoPathsFor: repoPaths,
         home: os.homedir(),
         ...(cfg.repoFor === null
           ? {}

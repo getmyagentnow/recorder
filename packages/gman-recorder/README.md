@@ -72,7 +72,7 @@ project), model names, token counts and cost, timings, status, subagent types, a
 commands carry their exit code and what kind of command ran (test, build, lint and so on, worked out on your machine).
 In the local session files only, a call is also flagged when it is worth a look before you merge: a recursive delete,
 dropped database data, a force push, discarded git changes, a write outside the repo, or an edit to secrets, CI or auth
-files. Deleting build output or temp files isn't flagged. The flags are prompts to look, not a complete list of risks.
+files. Deleting common build output or temp files isn't flagged. The flags are prompts to look, not a complete list of risks.
 Each session carries keyed ids for its git repository and branch; the names stay in the local files unless you set
 `GMAN_PLAIN_REPO_NAMES=1`. Each record also says which source (hook, telemetry, or both) it came from. Prompt text, file
 contents, commands, search patterns and command output are not part of them.

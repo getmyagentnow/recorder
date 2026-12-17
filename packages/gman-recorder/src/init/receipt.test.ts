@@ -167,7 +167,7 @@ ok(!/metadata|recogni[sz]ed/i.test(md), "PR note carries no disclaimers");
     tool(6, "Write", "denied", { target: ".env", flags: ["edits_secrets"] }),
   ];
   const v = buildReceipt("s-f", flagged, LATER);
-  assert.deepStrictEqual(v.review.map((x) => [x.flag, x.target ?? null, x.times, x.failed]), [["deletes_files", null, 1, false], ["force_push", null, 1, true], ["edits_ci", ".github/workflows/ci.yml", 2, false]]);
+  assert.deepStrictEqual(v.review.map((x) => [x.flag, x.target ?? null, x.times, x.outcome]), [["deletes_files", null, 1, "ran"], ["force_push", null, 1, "failed"], ["edits_ci", ".github/workflows/ci.yml", 2, "ran"]]);
   n++;
   const t = renderReceipt(v, "gman", PLAIN, LATER);
   ok(t[2].startsWith("3 to review · "), "the headline leads with how many things to review");
@@ -176,6 +176,16 @@ ok(!/metadata|recogni[sz]ed/i.test(md), "PR note carries no disclaimers");
   ok(!t.join("\n").includes("secrets"), "a denied call never ran, so it isn't up for review");
   ok(renderMarkdown(v, "gman", LATER)[1].startsWith("- **Review:** recursive delete at "), "PR note: review comes first");
   ok(renderHtml(summarize("s-f", flagged), flagged).includes('<span class="flag">recursive delete</span>'), "the timeline marks flagged calls");
+  const review = (...acts: any[]) => buildReceipt("s-f", [...flagged.slice(0, 2), ...acts], LATER).review.map((x) => x.outcome);
+  assert.deepStrictEqual(review(tool(2, "Bash", "unknown", { flags: ["force_push"] }), tool(3, "Bash", "failure", { flags: ["force_push"] })), ["unknown"]);
+  assert.deepStrictEqual(review(tool(2, "Bash", "failure", { flags: ["force_push"] }), tool(3, "Bash", "success", { flags: ["force_push"] }), tool(4, "Bash", "unknown", { flags: ["force_push"] })), ["ran"]);
+  n += 2;
+  const hostile = "a`b\x1b[2K\nReview.env";
+  const h = buildReceipt("s-f", [...flagged.slice(0, 2), tool(2, "Edit", "unknown", { target: hostile, flags: ["edits_secrets"] }), tool(3, "Edit", "failure", { target: hostile, error_kind: "tool_error" }), tool(4, "Write", "success", { target: hostile })], LATER);
+  const shown = [...renderReceipt(h, "gman", PLAIN, LATER), ...renderMarkdown(h, "gman", LATER)];
+  ok(shown.every((l) => !/[\u0000-\u001f]/.test(l)), "a file name can't write control characters or extra lines");
+  ok(shown.some((l) => l.includes("edit a secrets file ``") && l.includes("`` (outcome unknown)")), "a backtick in a name stays in the code span; a call with no outcome says so");
+  ok(h.review[0].target === hostile, "--json keeps the name as recorded");
   ok(r.review.length === 0 && !text.includes("eview") && !renderMarkdown(r, "gman", LATER).join("\n").includes("Review"), "a session with no flags says nothing about review");
 }
 

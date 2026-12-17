@@ -85,7 +85,7 @@ export interface AgentActivityV1 {
     exit_code?: number;
     /** Shell tools only: what kind of command ran, classified on the recording machine. */
     command_category?: CommandCategory;
-    /** Local session files only: why this call is worth a look. Removed before any other sink. */
+    /** Local session files only: why this call is worth a look. Never in a record sent to another sink. */
     flags?: RiskFlag[];
   };
   llm?: {

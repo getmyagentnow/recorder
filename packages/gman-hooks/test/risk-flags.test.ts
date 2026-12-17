@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { CaptureService, DeliveryWorker, DurableOutbox, GatewaySink, LocalFileSink, appendRecord } from "../src";
-import { gitRoot } from "../src/capture/repo-info";
+import { repoPaths } from "../src/capture/repo-info";
 import { FakeIngest } from "./fake-ingest";
 
 let dir: string;
@@ -32,9 +32,12 @@ it("flags stay in the local session file; the gateway gets the same record as be
     hook({ hook_event_name: "PreToolUse", tool_name, tool_use_id: id, tool_input });
     hook({ hook_event_name: "PostToolUse", tool_name, tool_use_id: id, tool_input, tool_response: {} });
   }
-  const svc = new CaptureService(journal, path.join(dir, "cap"), path.join(dir, "state", "c.json"), { settlementMs: 1000, abandonmentMs: 600000, rootFor: gitRoot, home: os.homedir() });
+  const svc = new CaptureService(journal, path.join(dir, "cap"), path.join(dir, "state", "c.json"), { settlementMs: 1000, abandonmentMs: 600000, repoPathsFor: repoPaths, home: os.homedir() });
   svc.rebuild();
   const items = svc.settle(60_000);
+  // Queued beside the record, so an older version delivering this outbox has nothing to send.
+  expect(items.map((i) => i.flags)).toEqual(calls.map((c) => c[3]));
+  for (const i of items) expect("flags" in ((i.activity as any).tool ?? {})).toBe(false);
 
   const outbox = new DurableOutbox(path.join(dir, "outbox"), { sinks: ["cloud", "file"] });
   for (const i of items) outbox.enqueue(i, 0);
@@ -58,4 +61,24 @@ it("flags stay in the local session file; the gateway gets the same record as be
     expect(text).not.toContain("canary-branch");
     expect(text).not.toContain(dir);
   }
+});
+
+it("the same repository reached by a symlink or another worktree isn't outside", () => {
+  const app = path.join(dir, "app");
+  const wt = path.join(dir, "wt");
+  fs.mkdirSync(path.join(app, ".git", "worktrees", "wt"), { recursive: true });
+  fs.mkdirSync(path.join(app, "src"));
+  fs.mkdirSync(wt);
+  fs.writeFileSync(path.join(app, ".git", "worktrees", "wt", "commondir"), "../..\n");
+  fs.writeFileSync(path.join(wt, ".git"), `gitdir: ${path.join(app, ".git", "worktrees", "wt")}\n`);
+  fs.symlinkSync(app, path.join(dir, "link"));
+  fs.mkdirSync(path.join(dir, "other", ".git"), { recursive: true });
+  for (const from of [app, wt, path.join(dir, "link")]) {
+    const r = repoPaths(from)!;
+    expect(r.root).toBe(from);
+    for (const to of [app, wt, path.join(dir, "link")]) expect(r.inRepo(path.join(to, "src/new/deep/a.ts"))).toBe("/src/new/deep/a.ts");
+    expect(r.inRepo(path.join(dir, "other/a.ts"))).toBeUndefined();
+    expect(r.inRepo(path.join(dir, "loose.ts"))).toBeUndefined();
+  }
+  expect(repoPaths(dir)).toBeUndefined();
 });

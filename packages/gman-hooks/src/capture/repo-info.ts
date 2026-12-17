@@ -127,10 +127,34 @@ export function readGitFacts(cwd: string): GitFacts | undefined {
   }
 }
 
-/** Top directory of the git work tree containing `cwd`, or undefined. Never throws. */
-export function gitRoot(cwd: string): string | undefined {
+export interface RepoPaths {
+  /** Top directory of the work tree. */
+  root: string;
+  /** For a path not under root: its path inside the same repository, reached by a symlink or in another worktree. */
+  inRepo: (abs: string) => string | undefined;
+}
+
+const real = (p: string): string | undefined => {
+  try { return fs.realpathSync(p); } catch { return undefined; }
+};
+
+/** The git work tree containing `cwd`, or undefined. Never throws. */
+export function repoPaths(cwd: string): RepoPaths | undefined {
   try {
-    return path.isAbsolute(cwd) ? locate(cwd)?.root : undefined;
+    const here = path.isAbsolute(cwd) ? locate(cwd) : undefined;
+    if (!here) return undefined;
+    const common = real(here.commonDir);
+    return {
+      root: here.root,
+      inRepo: (abs) => {
+        let dir = path.dirname(abs);
+        let at = real(dir);
+        for (let i = 0; at === undefined && i < MAX_DEPTH; i++) at = real((dir = path.dirname(dir)));
+        const there = at === undefined ? undefined : locate(at);
+        if (!there || common === undefined || real(there.commonDir) !== common) return undefined;
+        return "/" + path.relative(there.root, path.join(at!, path.relative(dir, abs)));
+      },
+    };
   } catch {
     return undefined;
   }

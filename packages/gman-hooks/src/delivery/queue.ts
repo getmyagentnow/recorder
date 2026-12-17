@@ -5,7 +5,8 @@
 import fs from "fs";
 import path from "path";
 import type { OutboxPort } from "./outbox";
-import { withoutPlainRepoNames, withoutRiskFlags, type ActivitySink, type SinkResult } from "@gman-ai/activity-core";
+import { withoutPlainRepoNames, withRiskFlags, type ActivitySink, type SinkResult } from "@gman-ai/activity-core";
+import type { DeliveryItem } from "../types";
 import { plainRepoNamesEnabled } from "../config";
 import type { Fetcher, IngestTarget } from "./ingest-client";
 import { backoffMs } from "./response-policy";
@@ -110,18 +111,18 @@ export class DeliveryWorker {
     const size = Math.max(1, Math.min(Math.floor(this.sink.maxBatch ?? 1), 1000));
     // Plain repository/branch names reach only the local session files, unless the user
     // opted in. Decided by the sink's class, never by anything a sink says about itself.
-    // Risk flags never leave the local session files.
+    // Risk flags go only to the local session files.
     const local = this.sink instanceof LocalFileSink;
     const plain = local || plainRepoNamesEnabled(this.cfg.env ?? process.env);
-    const outbound = (a: unknown): unknown => {
-      const b = local ? a : withoutRiskFlags(a);
-      return plain ? b : withoutPlainRepoNames(b);
+    const outbound = ({ activity, flags }: DeliveryItem): unknown => {
+      const a = local ? withRiskFlags(activity, flags) : activity;
+      return plain ? a : withoutPlainRepoNames(a);
     };
     for (let i = 0; i < due.length && !this.counters.paused; i += size) {
       const chunk = due.slice(i, i + size);
       let results: SinkResult[] = [];
       try {
-        results = await this.sink.deliver(chunk.map((e) => ({ event_id: e.id, session_id: e.item.session_id, activity: outbound(e.item.activity) })));
+        results = await this.sink.deliver(chunk.map((e) => ({ event_id: e.id, session_id: e.item.session_id, activity: outbound(e.item) })));
       } catch {
         results = [];
       }

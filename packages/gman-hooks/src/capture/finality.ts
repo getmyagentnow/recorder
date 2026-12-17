@@ -18,6 +18,7 @@
 
 import { ingestCapture, normalizeAll, classifyObservedEvent, isIntentionalZeroOutput, recordIdentity, riskFlags, toolCorrelationId, type RepoRef, type RiskFlag } from "@gman-ai/activity-core";
 import { classifyResponseCorrelation } from "./response-correlation";
+import type { RepoPaths } from "./repo-info";
 import type { CaptureSourceKind, DeliveryItem, JournalRecord } from "../types";
 
 interface Tagged {
@@ -77,8 +78,8 @@ export interface FinalityConfig {
    * session.start activity as session.repo.
    */
   repoFor?: (cwd: string) => RepoRef | undefined;
-  /** Top of the git work tree containing a tool call's cwd, for the "outside the repo" flag. */
-  rootFor?: (cwd: string) => string | undefined;
+  /** The git work tree containing a tool call's cwd, for the "outside the repo" flag. */
+  repoPathsFor?: (cwd: string) => RepoPaths | undefined;
   /** The user's home directory, to resolve `~` in commands. */
   home?: string;
   /** Clock for repoFor's freshness check. Default Date.now. */
@@ -448,14 +449,12 @@ export class FinalityEngine {
           const repo = this.repoForSession(records, session.source.source_session_id);
           if (repo) activity.session.repo = repo;
         }
-        if (activity.activity_type === "tool.call" && activity.tool) {
-          const flags = this.flagsFor(records, activity.correlation.tool_use_id);
-          if (flags.length > 0) activity.tool.flags = flags;
-        }
+        const flags = activity.activity_type === "tool.call" ? this.flagsFor(records, activity.correlation.tool_use_id) : [];
         out.push({
           event_id: eid,
           session_id: session.source.source_session_id,
           activity,
+          ...(flags.length > 0 ? { flags } : {}),
           source_offsets: offsets,
           max_segment: maxSegment,
         });
@@ -495,13 +494,13 @@ export class FinalityEngine {
     const rec = own.find((r) => r.event_name === "PreToolUse") ?? own[0];
     if (!rec) return [];
     const cwd = typeof rec.payload.cwd === "string" && rec.payload.cwd.length > 0 ? (rec.payload.cwd as string) : undefined;
-    let root: string | undefined;
+    let repo: RepoPaths | undefined;
     try {
-      root = cwd ? this.cfg.rootFor?.(cwd) : undefined;
+      repo = cwd ? this.cfg.repoPathsFor?.(cwd) : undefined;
     } catch {
-      /* the repo root is optional */
+      /* the repo is optional */
     }
-    return riskFlags(rec.payload.tool_name, rec.payload.tool_input, { cwd, root, home: this.cfg.home });
+    return riskFlags(rec.payload.tool_name, rec.payload.tool_input, { cwd, ...repo, home: this.cfg.home });
   }
 
   /** True iff a hook record for this provider session has been journaled. */

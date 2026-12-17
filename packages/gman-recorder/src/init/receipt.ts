@@ -31,8 +31,8 @@ export interface Review {
   target?: string;
   at: string | null;
   times: number;
-  /** Every one of those calls failed. */
-  failed: boolean;
+  /** "failed" when every one of those calls failed; "unknown" when none is known to have run and some might have. */
+  outcome: "ran" | "failed" | "unknown";
 }
 
 export interface Receipt {
@@ -98,14 +98,15 @@ export function buildReceipt(sessionId: string, acts: any[], now = Date.now()): 
       const target = a.tool.target;
       const problem = problemOf(a);
       if (a.execution_status !== "denied" && a.execution_status !== "cancelled") {
-        const bad = problem !== null;
+        // Without telemetry, a call that was refused and one that never reported back look the same.
+        const outcome = problem ? "failed" : a.execution_status === "unknown" ? "unknown" : "ran";
         for (const flag of riskFlagsOf(a.tool.flags)) {
           const file = realPath(target) ? target : undefined;
           const same = review.find((x) => x.flag === flag && x.target === file);
           if (same) {
             same.times++;
-            same.failed &&= bad;
-          } else review.push({ flag, ...(file ? { target: file } : {}), at: timeOf(a), times: 1, failed: bad });
+            if (same.outcome !== "ran" && outcome !== "failed") same.outcome = outcome;
+          } else review.push({ flag, ...(file ? { target: file } : {}), at: timeOf(a), times: 1, outcome });
         }
       }
       if (problem) {
@@ -243,7 +244,7 @@ const problemText = (p: Problem) => {
 
 /** "force push ×2", "edit CI config  .github/workflows/ci.yml", "force push (failed)". */
 const reviewText = (v: Review, file = (s: string) => s): string =>
-  [riskText(v.flag) + (v.times > 1 ? ` ×${v.times}` : ""), v.target ? file(v.target) : "", v.failed ? "(failed)" : ""].filter(Boolean).join(" ");
+  [riskText(v.flag) + (v.times > 1 ? ` ×${v.times}` : ""), v.target ? file(v.target) : "", v.outcome === "failed" ? "(failed)" : v.outcome === "unknown" ? "(outcome unknown)" : ""].filter(Boolean).join(" ");
 
 export interface Style {
   bold: (s: string) => string;
@@ -271,8 +272,25 @@ function notDone(r: Receipt, inv: string, st: Style, now: number, again: string)
   return null;
 }
 
+/**
+ * Names come from whatever the session touched. Control and text-direction characters would let a
+ * file name rewrite the lines around it.
+ */
+const printable = <T>(v: T): T =>
+  typeof v === "string" ? (v.replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g, "\ufffd") as T)
+  : Array.isArray(v) ? (v.map(printable) as T)
+  : v && typeof v === "object" ? (Object.fromEntries(Object.entries(v).map(([k, x]) => [k, printable(x)])) as T)
+  : v;
+
+/** A markdown code span, fenced with more backticks than the text contains in a row. */
+function code(s: string): string {
+  const longest = Math.max(0, ...(s.match(/`+/g) ?? []).map((x) => x.length));
+  return longest === 0 ? `\`${s}\`` : `${"`".repeat(longest + 1)} ${s} ${"`".repeat(longest + 1)}`;
+}
+
 /** The terminal receipt. `inv` is how the user runs the recorder (for the commands it suggests). */
-export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = Date.now()): string[] {
+export function renderReceipt(receipt: Receipt, inv: string, st: Style = PLAIN, now = Date.now()): string[] {
+  const r = printable(receipt);
   const label = (s: string) => "  " + st.dim(s.padEnd(10));
   const cont = "  " + "".padEnd(10);
   const recording = r.state === "recording";
@@ -335,16 +353,17 @@ export function renderReceipt(r: Receipt, inv: string, st: Style = PLAIN, now = 
  * A short markdown note for a PR description or chat. A session that only started,
  * or is still going, gets the same short message as the terminal instead.
  */
-export function renderMarkdown(r: Receipt, inv: string, now = Date.now()): string[] {
+export function renderMarkdown(receipt: Receipt, inv: string, now = Date.now()): string[] {
+  const r = printable(receipt);
   const early = notDone(r, inv, PLAIN, now, `Run \`${inv} last --md\` again when the session goes quiet.`);
   if (early) return early;
   const head = ["**Agent session**", "Claude Code", ...r.model.models.map(modelName), elapsed(r.elapsed_ms), r.model.calls ? money(r.cost_usd) : ""].filter(Boolean).join(" · ");
-  const row = (p: Problem) => `${[p.tool, p.target ? `\`${p.target}\`` : "", commandLabel(p)].filter(Boolean).join(" ")}${p.outcome === "failed" ? "" : ` (${p.outcome})`} at ${clock(p.at)}`;
+  const row = (p: Problem) => `${[p.tool, p.target ? code(p.target) : "", commandLabel(p)].filter(Boolean).join(" ")}${p.outcome === "failed" ? "" : ` (${p.outcome})`} at ${clock(p.at)}`;
   const lines = [head];
-  if (r.review.length) lines.push(`- **Review:** ${capList(r.review.map((v) => `${reviewText(v, (f) => `\`${f}\``)} at ${clock(v.at)}`))}`);
+  if (r.review.length) lines.push(`- **Review:** ${capList(r.review.map((v) => `${reviewText(v, code)} at ${clock(v.at)}`))}`);
   if (r.failed.length) lines.push(`- Failed: ${capList(r.failed.map(row))}`);
   if (r.stopped.length) lines.push(`- Stopped: ${capList(r.stopped.map(row))}`);
-  const edits = r.changed.map((c) => `\`${c.file}\` (${c.verb})`);
+  const edits = r.changed.map((c) => `${code(c.file)} (${c.verb})`);
   const unnamed = r.unnamed_edits ? [`${plural(r.unnamed_edits, r.changed.length ? "more edit" : "edit", r.changed.length ? "more edits" : "edits")} without a path`] : [];
   lines.push(edits.length || unnamed.length ? `- Changed: ${[capList(edits), ...unnamed].filter(Boolean).join(", ")}` : "- No file edits");
   if (r.checks) {

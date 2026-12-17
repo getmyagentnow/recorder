@@ -22,9 +22,9 @@ const RANK: Record<CommandCategory, number> = Object.fromEntries(
 const better = (a: CommandCategory | undefined, b: CommandCategory | undefined): CommandCategory | undefined =>
   a === undefined ? b : b === undefined ? a : RANK[b] < RANK[a] ? b : a;
 
-export const MAX_COMMAND_CHARS = 16_384;
-export const MAX_SEGMENTS = 64;
-export const MAX_DEPTH = 2;
+const MAX_COMMAND_CHARS = 16_384;
+const MAX_SEGMENTS = 64;
+const MAX_DEPTH = 2;
 
 interface Segment {
   text: string;
@@ -37,7 +37,7 @@ interface Segment {
  * drop heredoc bodies (`<<WORD`, `<<'WORD'`, `<<-WORD` up to the line equal to
  * WORD; leading tabs stripped for `<<-`). A here-string (`<<<`) is not a heredoc.
  */
-export function splitSegments(cmd: string): Segment[] {
+function splitSegments(cmd: string): Segment[] {
   const out: Segment[] = [];
   let cur = "";
   let q: '"' | "'" | null = null;
@@ -111,7 +111,7 @@ export function splitSegments(cmd: string): Segment[] {
 }
 
 /** Whitespace-split one simple command into words, removing quotes. */
-export function words(seg: string): string[] {
+function words(seg: string): string[] {
   const out: string[] = [];
   let cur = "";
   let has = false;
