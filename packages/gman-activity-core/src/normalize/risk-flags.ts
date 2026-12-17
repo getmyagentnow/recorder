@@ -66,8 +66,14 @@ const DISPOSABLE_DIR = new Set([
 const DISPOSABLE_FILE = /(\.(pyc|pyo|log|tmp|swp|bak|orig|tsbuildinfo|egg-info)|^\.DS_Store)$/;
 
 function disposable(target: string, ctx: RiskContext): boolean {
-  if (TEMP.test(resolve(target, ctx.cwd, ctx.home))) return true;
-  const parts = path.posix.normalize(target).split("/").filter((x) => x !== "" && x !== ".");
+  const p = resolve(target, ctx.cwd, ctx.home);
+  if (TEMP.test(p)) return true;
+  let judged = path.posix.normalize(target);
+  if (ctx.root !== undefined && path.posix.isAbsolute(p)) {
+    if (within(ctx.root, p)) return false; // the repo itself, or a directory holding it
+    if (within(p, ctx.root)) judged = p.slice(ctx.root.length); // a repo that lives in ~/build/ isn't all build output
+  }
+  const parts = judged.split("/").filter((x) => x !== "" && x !== ".");
   return parts.some((x) => DISPOSABLE_DIR.has(x)) || DISPOSABLE_FILE.test(parts[parts.length - 1] ?? "");
 }
 

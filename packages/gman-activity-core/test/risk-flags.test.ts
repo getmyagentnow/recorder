@@ -73,6 +73,19 @@ describe("riskFlags on shell commands", () => {
   it.each(QUIET)("quiet: %s", (cmd) => expect(bash(cmd)).toEqual([]));
 });
 
+describe("deletes in a repo that lives under a directory named like build output", () => {
+  const c = { cwd: "/home/u/build/app", root: "/home/u/build/app", home: "/home/u" };
+  it.each<[string, RiskFlag[]]>([
+    ["rm -rf /home/u/build/app/src", ["deletes_files"]],
+    ["rm -rf ~/build/app/src", ["deletes_files"]],
+    ["find /home/u/build/app/src -delete", ["deletes_files"]],
+    ["rm -rf /home/u/build", ["deletes_files"]],
+    ["rm -rf ../../build", ["deletes_files"]],
+    ["rm -rf /home/u/build/app/dist", []],
+    ["cd dist && rm -rf assets", []],
+  ])("%s", (command, want) => expect(riskFlags("Bash", { command }, c)).toEqual(want));
+});
+
 describe("riskFlags on file edits", () => {
   const edit = (file_path: string, c = ctx) => riskFlags("Edit", { file_path }, c);
   it.each<[string, RiskFlag[]]>([
