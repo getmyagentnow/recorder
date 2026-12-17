@@ -138,6 +138,25 @@ export const run = async () => {
       assert.deepStrictEqual([sha(w.userFile), sha(w.projectFile)], [u0, p0]);
     });
 
+    await check("an update that fails after the runtime is replaced keeps every enrollment, and uninstall still restores the originals", async () => {
+      const w = world({ projectText: PROJECT_ORIGINAL });
+      const [u0, p0] = [sha(w.userFile), sha(w.projectFile)];
+      await w.init({ version: "0.1.0", selfTest: () => {} });
+      const enrolled = readManifest(w.L.manifestPath)!.init;
+      const other = path.join(w.root, "other");
+      fs.mkdirSync(path.join(other, ".claude"), { recursive: true });
+      execFileSync("git", ["init", "-q", other]);
+      fs.writeFileSync(path.join(other, ".claude", "settings.local.json"), '{ "permissions": {,}');
+      fs.appendFileSync(w.artifact, "// next build\n");
+      await assert.rejects(w.init({ cwd: fs.realpathSync(other) }));
+      assert.strictEqual(path.basename(fs.realpathSync(w.L.currentLink)), RECORDER_VERSION, "the failure came after the runtime was replaced");
+      assert.deepStrictEqual(readManifest(w.L.manifestPath)!.init, enrolled, "scope, projects and file records are kept");
+      const r = await w.init();
+      assert.deepStrictEqual([r.otel.state, r.hooksAdded], ["user-settings", 0], "GMAN still recognizes its own telemetry settings and hooks");
+      await runInitUninstall({ L: w.L, cwd: w.repo, all: true, purge: false });
+      assert.deepStrictEqual([sha(w.userFile), sha(w.projectFile)], [u0, p0]);
+    });
+
     await check("uninstall restores untouched files byte-for-byte; a file GMAN created is removed with its directory", async () => {
       const w = world({ projectText: null });
       const u0 = sha(w.userFile);

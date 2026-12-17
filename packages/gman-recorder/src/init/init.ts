@@ -29,7 +29,7 @@ import { stageSelf, defaultSelfTest } from "../lifecycle/compose.ts";
 import { allocateReceiverPort, classifyRecordedPort, receiverPortContent, receiverPortPath, readReceiverPort } from "../runtime/receiver-config.ts";
 import { readSlotStoreState, rotationJournalPath } from "../settings/rotation-adapters.ts";
 import { receiverContent } from "../settings/secret-placement.ts";
-import { daemonState, daemonHoldsPort, stopDaemonCmd, waitForExit, startDetachedUnderLock } from "../daemon/control.ts";
+import { daemonState, daemonHoldsPort, stopRunningDaemon, startDetachedUnderLock, type DetachedStartResult } from "../daemon/control.ts";
 import { ensureInstallationIdentity } from "../health/identity.ts";
 import { readDeliveryTarget, setDeliveryTarget } from "../delivery/state.ts";
 import { resolveInterpreter } from "../runtime/node-interpreter.ts";
@@ -338,7 +338,7 @@ export async function runInit(input: InitInput): Promise<InitResult> {
     if (m0?.init && m0.init.scope !== input.scope) {
       throw new InitError(
         m0.init.scope === "user"
-          ? "capture is already installed for every project (user scope); a project install would record each event twice"
+          ? "capture is already installed for every project (user scope), so a project install would record each event twice. To update it, run init with --user"
           : `capture is already installed per project (${m0.init.projects.join(", ")}); remove those with \`gman uninstall --all\` before switching to user scope`
       );
     }
@@ -372,6 +372,14 @@ export async function runInit(input: InitInput): Promise<InitResult> {
     const slots = readSlotStoreState(L);
     if (slots.state === "unsafe_or_corrupt") throw new InitError(`the receiver secret file is unreadable (${slots.error}); check ${L.stateDir}`);
     const secret = slots.state === "present" ? slots.secrets[0] : randomBytes(32).toString("base64url");
+
+    // ---- an older version is stopped before it is replaced ----
+    // Hooks can't restart it meanwhile (that takes the lock held here), and if anything below
+    // fails, the next hook starts whichever version is then current.
+    if (m0 && m0.recorder_version !== input.version) {
+      const stopped = await stopRunningDaemon(L);
+      if (!stopped.ok) throw new InitError(`${stopped.error}; nothing was changed`);
+    }
 
     // ---- runtime (copied into ~/.gman so hooks never point into the npx cache) ----
     const staged = stageSelf(L, input.artifactPath);
@@ -452,20 +460,9 @@ export async function runInit(input: InitInput): Promise<InitResult> {
     // ---- start (or restart onto the new runtime/config) ----
     let daemon: InitResult["daemon"] = null;
     if (input.start !== false) {
-      const d = daemonState(L);
-      if (d.state === "running" || d.state === "degraded") {
-        stopDaemonCmd(L);
-        await waitForExit(L);
-      }
-      const r = await startDetachedUnderLock(L, env);
+      const stopped = await stopRunningDaemon(L);
+      const r: DetachedStartResult = stopped.ok ? await startDetachedUnderLock(L, env) : stopped;
       daemon = { ok: r.ok, ...(r.pid ? { pid: r.pid } : {}), ...(r.receiverPort ? { port: r.receiverPort } : {}), ...(r.error ? { error: r.error } : {}) };
-    } else if (runtime.upgradedFrom) {
-      // Not asked to start, but don't leave the old version running: the next hook starts this one.
-      const d = daemonState(L);
-      if (d.state === "running" || d.state === "degraded") {
-        stopDaemonCmd(L);
-        await waitForExit(L);
-      }
     }
 
     const hooksFileGit = project ? gitStatusOf(hooksFile, project) : null;
@@ -554,11 +551,9 @@ export async function runInitUninstall(input: InitUninstallInput): Promise<InitU
     const remainingProjects = init.projects.filter((p) => !removeProjects.includes(p));
     const removeEverything = init.scope === "user" || remainingProjects.length === 0;
 
-    const d = daemonState(L);
-    if (removeEverything && (d.state === "running" || d.state === "degraded")) {
-      const stop = stopDaemonCmd(L);
-      if (!stop.ok && stop.reason !== "not_running_cleaned" && stop.reason !== "no_pidfile") throw new InitError(`couldn't stop the recorder (${stop.reason})`);
-      await waitForExit(L);
+    if (removeEverything) {
+      const stopped = await stopRunningDaemon(L);
+      if (!stopped.ok) throw new InitError(stopped.error);
     }
 
     const edits: PlannedEdit[] = [];

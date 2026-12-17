@@ -7,7 +7,7 @@ import path from "node:path";
 import type { CliContext } from "./dispatch.ts";
 import type { Plan } from "./parse.ts";
 import { invocation } from "./init-commands.ts";
-import { daemonState, stopDaemonCmd, waitForExit, startDetachedUnderLock } from "../daemon/control.ts";
+import { daemonState, stopRunningDaemon, startDetachedUnderLock } from "../daemon/control.ts";
 import { withWriterLock } from "../runtime/lock.ts";
 import { readDeliveryTarget } from "../delivery/state.ts";
 import {
@@ -38,8 +38,8 @@ async function restartIfRunning(ctx: CliContext, beforeStart?: () => void): Prom
     return "takes effect when the recorder next starts";
   }
   return withWriterLock(ctx.L.lockFile, async () => {
-    stopDaemonCmd(ctx.L);
-    await waitForExit(ctx.L);
+    const stopped = await stopRunningDaemon(ctx.L);
+    if (!stopped.ok) return `recorder failed to restart: ${stopped.error}`;
     beforeStart?.();
     const r = await startDetachedUnderLock(ctx.L, ctx.env);
     return r.ok ? `recorder restarted (pid ${r.pid})` : `recorder failed to restart: ${r.error}`;

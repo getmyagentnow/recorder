@@ -156,6 +156,9 @@ function writeMergedManifest(L: GmanLayout, version: string): void {
     owned: [...owned] as Manifest["owned"],
     ...(prev?.settings ? { settings: prev.settings } : {}),
     ...(prev?.exclude ? { exclude: prev.exclude } : {}),
+    // The enrolled projects and what init wrote to whose settings. Losing this between here and the
+    // end of init would orphan the hooks, and the daemon would stop filtering by project.
+    ...(prev?.init ? { init: prev.init } : {}),
   });
 }
 
