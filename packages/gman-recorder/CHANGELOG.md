@@ -9,7 +9,7 @@ Postgres migrations are append-only, so new versions add to the schema and never
 
 ## [Unreleased]
 
-## [0.2.1] - 2026-12-09
+## [0.2.1] - 2026-12-16
 
 - GMAN cloud: records are sent up to 100 per request instead of one, so a busy session reaches the cockpit much
   sooner. With a gateway that doesn't take batches, the recorder sends records one at a time as before.
