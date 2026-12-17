@@ -17,7 +17,7 @@ import { withWriterLock } from "../runtime/lock.ts";
 import { readDeliveryTarget, setDeliveryTarget, type TargetConfig } from "../delivery/state.ts";
 import { setForwarding, resolveForwarding } from "../consent/forwarding.ts";
 import { login, resolveCredential, enrollFromStdin } from "../auth/credentials.ts";
-import { daemonState, stopDaemonCmd, waitForExit, startDetachedUnderLock, HEARTBEAT_FRESH_MS } from "../daemon/control.ts";
+import { daemonState, stopRunningDaemon, startDetachedUnderLock, HEARTBEAT_FRESH_MS } from "../daemon/control.ts";
 import { stableLauncherPath } from "../lifecycle/promote.ts";
 import { capturePaths } from "../delivery/bridge.ts";
 import { clearWorkerPause } from "../delivery/sinks-status.ts";
@@ -64,7 +64,7 @@ export async function cmdInit(plan: Plan, ctx: CliContext): Promise<number> {
 
   const r = await runInit({ L: ctx.L, env: ctx.env, cwd: ctx.cwd ?? process.cwd(), artifactPath: ctx.selfArtifact, version: RECORDER_VERSION, scope: plan.userScope ? "user" : "project", otel: !plan.noOtel, start: !plan.noStart, ...(ctx.__selfTest ? { selfTest: ctx.__selfTest } : {}) });
 
-  io.out(`GMAN recorder ${RECORDER_VERSION}${claude ? ` for Claude Code ${claude}` : ""}`);
+  io.out(`GMAN recorder ${RECORDER_VERSION}${r.upgradedFrom ? ` (updated from ${r.upgradedFrom})` : ""}${claude ? ` for Claude Code ${claude}` : ""}`);
   io.out(`  hooks      ${r.hooksAdded ? `${r.hooksAdded} added to` : "already in"} ${tilde(r.hooksFile, ctx.env)}`);
   if (r.hooksFileGit === "tracked") io.out(`             note: ${path.relative(r.project!, r.hooksFile)} is committed in this repository; the hooks name paths on this machine, so keep it out of commits`);
   else if (r.hooksFileGit === "not-ignored") io.out(`             note: add ${path.relative(r.project!, r.hooksFile)} to .gitignore; the hooks name paths on this machine`);
@@ -289,8 +289,8 @@ async function restartIfRunning(ctx: CliContext): Promise<string> {
   const d = daemonState(ctx.L);
   if (d.state !== "running" && d.state !== "degraded") return "takes effect when the recorder next starts";
   return withWriterLock(ctx.L.lockFile, async () => {
-    stopDaemonCmd(ctx.L);
-    await waitForExit(ctx.L);
+    const stopped = await stopRunningDaemon(ctx.L);
+    if (!stopped.ok) return `recorder failed to restart: ${stopped.error}`;
     const r = await startDetachedUnderLock(ctx.L, ctx.env);
     return r.ok ? `recorder restarted (pid ${r.pid})` : `recorder failed to restart: ${r.error}`;
   });
@@ -324,8 +324,8 @@ export async function cmdDeliveryResume(ctx: CliContext): Promise<number> {
   const wasRunning = was.state === "running" || was.state === "degraded";
   const res = await withWriterLock(ctx.L.lockFile, async () => {
     if (wasRunning) {
-      stopDaemonCmd(ctx.L);
-      await waitForExit(ctx.L);
+      const stopped = await stopRunningDaemon(ctx.L); // it would write its paused state back
+      if (!stopped.ok) throw new Error(stopped.error);
     }
     // Every sink's worker: worker-state.json plus worker-state.<sink>.json.
     const reasons: string[] = [];

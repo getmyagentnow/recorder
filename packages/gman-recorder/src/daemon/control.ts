@@ -291,6 +291,22 @@ export async function waitForExit(L: GmanLayout, timeoutMs = 4000): Promise<bool
 }
 
 /**
+ * Stop the running daemon and return once its process is gone, so nothing started next can find it
+ * still holding the port and report it as the new one. One that hangs (a delivery that won't
+ * finish) is killed after `graceMs`: everything it has accepted is already on disk.
+ */
+export async function stopRunningDaemon(L: GmanLayout, graceMs = 10_000): Promise<{ ok: true } | { ok: false; error: string }> {
+  const d = daemonState(L);
+  if (d.state !== "running" && d.state !== "degraded") return { ok: true };
+  const r = stopDaemonCmd(L);
+  if (!r.ok && r.reason !== "no_pidfile" && r.reason !== "not_running_cleaned") return { ok: false, error: `couldn't stop the running recorder (${r.reason})` };
+  const deadline = Date.now() + graceMs;
+  while (isAlive(d.pid) && Date.now() < deadline) await sleep(50);
+  if (isAlive(d.pid)) await reapChild(d.pid);
+  return isAlive(d.pid) ? { ok: false, error: `the running recorder (pid ${d.pid}) didn't stop` } : { ok: true };
+}
+
+/**
  * Auth-only probe: a request whose content-type the receiver rejects after the
  * auth gate — 401 proves auth-fail, any other status proves auth-pass, and
  * nothing is ever ingested (the proof channel stays untouched).

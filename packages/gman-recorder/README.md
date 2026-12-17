@@ -46,6 +46,9 @@ Code already reports.
 Every edit keeps your formatting and is backed up first. Run `init` again at any time; it changes nothing
 that is already right.
 
+To update, run `npx -y @gman-ai/recorder@latest init` in any enrolled project. One recorder serves all of them, and
+your recorded sessions and settings stay as they are.
+
 ## Commands
 
 | Command | What it does |
@@ -91,7 +94,7 @@ back. Views for a session timeline, per-session totals and tool failures come wi
 ## Sending sessions to GMAN cloud (optional)
 
 Create a key at https://getmyagentnow.com/cockpit/dev/keys, then run `gman init --cloud` and paste it.
-`gman status` prints the link to each session.
+`gman status` prints the link to your latest session.
 
 ## Security and license
 

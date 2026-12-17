@@ -62,8 +62,9 @@ export const nodeFetcher: Fetcher = (urlStr, init) =>
         // Redirects are not followed (credentials must not travel to a new origin).
         let received = 0;
         let settled = false;
-        // First 4KB retained so typed rejection codes (409 incompatibility vs
-        // duplicate) can be classified; the rest is drained under the cap.
+        // The body is retained up to the same 64KB cap: typed rejection codes
+        // need the head, and a batch reply carries one result per record.
+        const HEAD_MAX = 64 * 1024;
         let bodyHead = "";
         const done = () => {
           if (settled) return;
@@ -72,7 +73,7 @@ export const nodeFetcher: Fetcher = (urlStr, init) =>
         };
         res.on("data", (c: Buffer) => {
           received += c.length;
-          if (bodyHead.length < 4096) bodyHead += c.toString("utf8", 0, Math.min(c.length, 4096 - bodyHead.length));
+          if (bodyHead.length < HEAD_MAX) bodyHead += c.toString("utf8", 0, Math.min(c.length, HEAD_MAX - bodyHead.length));
           if (received > 64 * 1024) {
             res.destroy(); // response body cap — still a terminal result
             done();
@@ -87,6 +88,52 @@ export const nodeFetcher: Fetcher = (urlStr, init) =>
     req.on("error", reject);
     req.end(init.body);
   });
+
+/** Raw result of a batch POST: the HTTP status plus the response body head, for per-item results. */
+export interface RawBatchResponse {
+  status: number;
+  headers?: Record<string, string | undefined>;
+  body?: string;
+  networkError?: boolean;
+  timeout?: boolean;
+  gateBlocked?: string;
+}
+
+/**
+ * POST up to the gateway's batch limit of envelopes to /v1/dev/ingest/batch.
+ * Same cloud gate, origin-bound credential and fetcher as postEnvelope.
+ */
+export async function postBatch(
+  target: IngestTarget,
+  envelopes: readonly PostEnvelope[],
+  fetcher: Fetcher,
+  env: NodeJS.ProcessEnv = process.env,
+  timeoutMs = 30000
+): Promise<RawBatchResponse> {
+  let klass: TargetClass;
+  try {
+    klass = assertDeliveryAllowed(target.baseUrl, env);
+  } catch (e) {
+    return { status: 0, gateBlocked: (e as Error).message };
+  }
+  const { url } = classifyTarget(target.baseUrl);
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (target.apiKey && (klass === "external" ? url.protocol === "https:" : true)) {
+    headers["Authorization"] = `Bearer ${target.apiKey}`;
+  }
+  try {
+    const res = await fetcher(`${target.baseUrl}/v1/dev/ingest/batch`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ events: envelopes }),
+      timeoutMs,
+    });
+    return { status: res.status, headers: res.headers, body: res.body };
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? "");
+    return { status: 0, networkError: !msg.includes("timeout"), timeout: msg.includes("timeout") };
+  }
+}
 
 export async function postEnvelope(
   target: IngestTarget,
