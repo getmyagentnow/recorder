@@ -64,7 +64,7 @@ export async function cmdInit(plan: Plan, ctx: CliContext): Promise<number> {
 
   const r = await runInit({ L: ctx.L, env: ctx.env, cwd: ctx.cwd ?? process.cwd(), artifactPath: ctx.selfArtifact, version: RECORDER_VERSION, scope: plan.userScope ? "user" : "project", otel: !plan.noOtel, start: !plan.noStart, ...(ctx.__selfTest ? { selfTest: ctx.__selfTest } : {}) });
 
-  io.out(`GMAN recorder ${RECORDER_VERSION}${claude ? ` for Claude Code ${claude}` : ""}`);
+  io.out(`GMAN recorder ${RECORDER_VERSION}${r.upgradedFrom ? ` (updated from ${r.upgradedFrom})` : ""}${claude ? ` for Claude Code ${claude}` : ""}`);
   io.out(`  hooks      ${r.hooksAdded ? `${r.hooksAdded} added to` : "already in"} ${tilde(r.hooksFile, ctx.env)}`);
   if (r.hooksFileGit === "tracked") io.out(`             note: ${path.relative(r.project!, r.hooksFile)} is committed in this repository; the hooks name paths on this machine, so keep it out of commits`);
   else if (r.hooksFileGit === "not-ignored") io.out(`             note: add ${path.relative(r.project!, r.hooksFile)} to .gitignore; the hooks name paths on this machine`);

@@ -122,6 +122,22 @@ export const run = async () => {
       assert.strictEqual(gmanCount(w.projectFile), 7);
     });
 
+    await check("init over an older version updates the runtime, changes no settings, and uninstall still restores the originals", async () => {
+      const w = world({ projectText: PROJECT_ORIGINAL });
+      const [u0, p0] = [sha(w.userFile), sha(w.projectFile)];
+      const pass = () => {};
+      await w.init({ version: "0.1.0", selfTest: pass });
+      const [u1, p1] = [sha(w.userFile), sha(w.projectFile)];
+      fs.appendFileSync(w.artifact, "// next build\n");
+      const r = await w.init();
+      assert.strictEqual(r.upgradedFrom, "0.1.0");
+      assert.strictEqual(path.basename(fs.realpathSync(w.L.currentLink)), RECORDER_VERSION);
+      assert.deepStrictEqual([r.hooksAdded, sha(w.userFile), sha(w.projectFile)], [0, u1, p1]);
+      await assert.rejects(w.init({ version: "0.1.0", selfTest: pass }), /a newer recorder/);
+      await runInitUninstall({ L: w.L, cwd: w.repo, all: true, purge: false });
+      assert.deepStrictEqual([sha(w.userFile), sha(w.projectFile)], [u0, p0]);
+    });
+
     await check("uninstall restores untouched files byte-for-byte; a file GMAN created is removed with its directory", async () => {
       const w = world({ projectText: null });
       const u0 = sha(w.userFile);

@@ -34,6 +34,18 @@ export class InstallError extends Error {
   }
 }
 export class InstallVersionConflictError extends InstallError {}
+
+/** Negative when a is older than b. Numeric x.y.z; a prerelease is older than its release. */
+export function compareVersions(a: string, b: string): number {
+  const parse = (v: string) => {
+    const [core, ...pre] = v.split("-");
+    return { nums: core.split(".").map((n) => Number(n) || 0), pre: pre.length > 0 };
+  };
+  const x = parse(a);
+  const y = parse(b);
+  for (let i = 0; i < 3; i++) if ((x.nums[i] ?? 0) !== (y.nums[i] ?? 0)) return (x.nums[i] ?? 0) - (y.nums[i] ?? 0);
+  return Number(y.pre) - Number(x.pre);
+}
 export class InstallRecoveryRequiredError extends InstallError {}
 
 export interface InstallInput {
@@ -42,6 +54,11 @@ export interface InstallInput {
   stagedDir: string;
   expectedChecksum: string;
   selfTest: (dir: string) => void; // mandatory isolated, non-mutating self-test
+  /**
+   * Replace an older active version. Only for releases that read the previous version's state as
+   * it is, which all have so far; one that has to migrate state needs UpgradeOrchestrator.
+   */
+  allowUpgrade?: boolean;
   __afterCommitBeforeManifest?: () => void; // test seam
 }
 export interface InstallResult {
@@ -49,6 +66,8 @@ export interface InstallResult {
   launcher: string;
   interpreter: InterpreterRecord;
   reused: boolean;
+  /** The version this install replaced, when it was a different one. */
+  upgradedFrom: string | null;
 }
 
 const SHA = /^sha256:[0-9a-f]{64}$/;
@@ -157,7 +176,13 @@ export function installManagedRuntimeUnderLock(input: InstallInput): InstallResu
     if (readInstallJournal(L)) throw new InstallRecoveryRequiredError("an unfinished install exists; run recoverInstall first");
     const active = activeArtifact(L);
     if (active === "corrupt") throw new InstallError("the active managed runtime is corrupt; recover or uninstall before installing");
-    if (isArtifact(active) && active.version !== version) throw new InstallVersionConflictError(`active version ${active.version} differs from ${version}; use the migration-aware upgrade path`);
+    const upgradedFrom = isArtifact(active) && active.version !== version ? active.version : null;
+    if (upgradedFrom) {
+      if (compareVersions(upgradedFrom, version) > 0) {
+        throw new InstallVersionConflictError(`a newer recorder (${upgradedFrom}) is already installed, and this is ${version}; run \`npx -y @gman-ai/recorder@latest init\``);
+      }
+      if (!input.allowUpgrade) throw new InstallVersionConflictError(`recorder ${upgradedFrom} is installed; run \`npx -y @gman-ai/recorder@${version} init\` to update it to ${version}`);
+    }
 
     // capture + fingerprint the exact pre-attempt state.
     const priorRuntime = readOwnedFileIfExists(L.runtimePath, L.root, 0o600);
@@ -193,7 +218,7 @@ export function installManagedRuntimeUnderLock(input: InstallInput): InstallResu
     writeMergedManifest(L, version);
     markFinalizing(L, "completed");
     finalizeCleanup(L);
-    return { versionDir: p.versionDir, launcher, interpreter, reused: p.reused };
+    return { versionDir: p.versionDir, launcher, interpreter, reused: p.reused, upgradedFrom };
   }
 }
 

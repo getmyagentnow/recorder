@@ -46,6 +46,9 @@ Code already reports.
 Every edit keeps your formatting and is backed up first. Run `init` again at any time; it changes nothing
 that is already right.
 
+To update, run `npx -y @gman-ai/recorder@latest init` in any enrolled project. One recorder serves all of them, and
+your recorded sessions and settings stay as they are.
+
 ## Commands
 
 | Command | What it does |

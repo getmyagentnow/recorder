@@ -299,6 +299,8 @@ export interface InitInput {
 export interface InitResult {
   launcher: string;
   reusedRuntime: boolean;
+  /** The recorder version this run replaced, if any. */
+  upgradedFrom: string | null;
   scope: "project" | "user";
   project: string | null;
   hooksFile: string;
@@ -375,7 +377,7 @@ export async function runInit(input: InitInput): Promise<InitResult> {
     const staged = stageSelf(L, input.artifactPath);
     let runtime;
     try {
-      runtime = installManagedRuntimeUnderLock({ L, version: input.version, stagedDir: staged, expectedChecksum: computeDirChecksum(staged), selfTest: input.selfTest ?? defaultSelfTest(input.version) });
+      runtime = installManagedRuntimeUnderLock({ L, version: input.version, stagedDir: staged, expectedChecksum: computeDirChecksum(staged), selfTest: input.selfTest ?? defaultSelfTest(input.version), allowUpgrade: true });
     } finally {
       if (lstatSafe(staged)) fs.rmSync(staged, { recursive: true, force: true });
     }
@@ -457,10 +459,17 @@ export async function runInit(input: InitInput): Promise<InitResult> {
       }
       const r = await startDetachedUnderLock(L, env);
       daemon = { ok: r.ok, ...(r.pid ? { pid: r.pid } : {}), ...(r.receiverPort ? { port: r.receiverPort } : {}), ...(r.error ? { error: r.error } : {}) };
+    } else if (runtime.upgradedFrom) {
+      // Not asked to start, but don't leave the old version running: the next hook starts this one.
+      const d = daemonState(L);
+      if (d.state === "running" || d.state === "degraded") {
+        stopDaemonCmd(L);
+        await waitForExit(L);
+      }
     }
 
     const hooksFileGit = project ? gitStatusOf(hooksFile, project) : null;
-    return { launcher: currentLauncher(L), reusedRuntime: runtime.reused, scope: input.scope, project, hooksFile, hooksAdded, userSettingsFile: userFile, otel, otelConflicts: conflicts, daemon, port, hooksFileGit };
+    return { launcher: currentLauncher(L), reusedRuntime: runtime.reused, upgradedFrom: runtime.upgradedFrom, scope: input.scope, project, hooksFile, hooksAdded, userSettingsFile: userFile, otel, otelConflicts: conflicts, daemon, port, hooksFileGit };
   });
 }
 

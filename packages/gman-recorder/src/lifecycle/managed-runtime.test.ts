@@ -8,10 +8,10 @@ import path from "node:path";
 import assert from "node:assert";
 import { createHash } from "node:crypto";
 import { ensureLayout, type GmanLayout } from "../runtime/paths.ts";
-import { computeDirChecksum, currentTarget } from "./promote.ts";
+import { computeDirChecksum, currentTarget, __setFsyncDirForTest } from "./promote.ts";
 import { readManifest, writeManifest, type Manifest } from "../runtime/manifest.ts";
 import { withWriterLock, LockHeldError } from "../runtime/lock.ts";
-import { installManagedRuntime, uninstallManagedRuntime, recoverInstall, InstallVersionConflictError, InstallRecoveryRequiredError } from "./managed-runtime.ts";
+import { installManagedRuntime, uninstallManagedRuntime, recoverInstall, compareVersions, InstallVersionConflictError, InstallRecoveryRequiredError } from "./managed-runtime.ts";
 
 const fp = (s: string): string => "sha256:" + createHash("sha256").update(s, "utf8").digest("hex");
 const runtimeBakOf = (L: GmanLayout) => path.join(L.stateDir, ".install-runtime.bak");
@@ -74,6 +74,58 @@ export const run = async () => {
       assert.strictEqual(again.reused, true);
       await assert.rejects(installV(L, "2.0.0"), InstallVersionConflictError); // version change → upgrade path
       assert.strictEqual(currentTarget(L), path.join(L.versionsDir, "1.0.0"), "current unchanged by the refusal");
+    });
+
+    await check("allowUpgrade replaces an older version, keeps evidence and metadata, and never goes back", async () => {
+      const L = freshEnv();
+      await installV(L, "1.9.0");
+      seedEvidence(L);
+      const m0 = readManifest(L.manifestPath)!;
+      writeManifest(L.manifestPath, { ...m0, owned: [...m0.owned, "credentials"] as Manifest["owned"] });
+      const r = await installV(L, "1.10.0", "1.10.0", { allowUpgrade: true });
+      assert.deepStrictEqual([r.upgradedFrom, r.reused], ["1.9.0", false]);
+      assert.strictEqual(currentTarget(L), path.join(L.versionsDir, "1.10.0"));
+      assert.strictEqual(readManifest(L.manifestPath)!.recorder_version, "1.10.0");
+      assert.ok(readManifest(L.manifestPath)!.owned.includes("credentials"));
+      assert.ok(evidencePresent(L));
+      assert.ok(!fs.existsSync(L.installJournalPath));
+      assert.strictEqual((await installV(L, "1.10.0", "1.10.0", { allowUpgrade: true })).upgradedFrom, null, "again: nothing to update");
+      await assert.rejects(installV(L, "1.9.0", "1.9.0", { allowUpgrade: true }), /a newer recorder \(1\.10\.0\) is already installed/);
+      assert.strictEqual(currentTarget(L), path.join(L.versionsDir, "1.10.0"), "the refusal changed nothing");
+    });
+
+    await check("an interrupted upgrade lands on one whole version: the old one before the switch, the new one after", async () => {
+      const crash = async (extra: any, arm = () => {}, disarm = () => {}) => {
+        const L = freshEnv();
+        await installV(L, "1.0.0");
+        seedEvidence(L);
+        const before = [L.runtimePath, L.manifestPath].map((p) => fs.readFileSync(p, "utf8"));
+        arm();
+        try {
+          await assert.rejects(installV(L, "1.1.0", "1.1.0", { allowUpgrade: true, ...extra }));
+        } finally {
+          disarm();
+        }
+        assert.ok(currentTarget(L), "the hooks always have a recorder to run");
+        const outcome = await recoverInstall(L);
+        assert.ok(evidencePresent(L));
+        assert.ok(!fs.existsSync(L.installJournalPath));
+        return { L, before, outcome, version: path.basename(currentTarget(L)!) };
+      };
+      const early = await crash({ selfTest: () => { throw new Error("bad build"); } });
+      assert.deepStrictEqual([early.outcome, early.version], ["rolled_back", "1.0.0"]);
+      assert.deepStrictEqual([early.L.runtimePath, early.L.manifestPath].map((p) => fs.readFileSync(p, "utf8")), early.before, "prior runtime and manifest restored exactly");
+      const switched = await crash({}, () => __setFsyncDirForTest((_d, op) => { if (op === "swapCurrent:bin") throw new Error("crash"); }), () => __setFsyncDirForTest(null));
+      assert.deepStrictEqual([switched.outcome, switched.version], ["completed", "1.1.0"]);
+      const late = await crash({ __afterCommitBeforeManifest: () => { throw new Error("crash"); } });
+      assert.deepStrictEqual([late.outcome, late.version, readManifest(late.L.manifestPath)!.recorder_version], ["completed", "1.1.0", "1.1.0"]);
+      // and a retry after the early failure succeeds
+      assert.strictEqual((await installV(early.L, "1.1.0", "1.1.0", { allowUpgrade: true })).upgradedFrom, "1.0.0");
+    });
+
+    await check("versions compare numerically", async () => {
+      const sign = (a: string, b: string) => Math.sign(compareVersions(a, b));
+      assert.deepStrictEqual([sign("0.2.0", "0.2.1"), sign("0.10.0", "0.9.9"), sign("1.0.0", "1.0.0"), sign("0.2.1-rc.1", "0.2.1"), sign("0.0.0-stage", "0.1.0")], [-1, 1, 0, -1, -1]);
     });
 
     await check("reinstall preserves existing ownership metadata (settings/exclude/owned)", async () => {
